@@ -6,11 +6,18 @@ import {
   useRouter,
   HeadContent,
   Scripts,
+  useParams,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { Sidebar } from "@/components/rafiki/Sidebar";
+import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Button } from "@/components/ui/button";
+import { Menu } from "lucide-react";
+import { Wordmark } from "@/components/rafiki/Logo";
+import { Toaster } from "@/components/ui/sonner";
 
 function NotFoundComponent() {
   return (
@@ -77,14 +84,21 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Lovable App" },
-      { name: "description", content: "Lovable Generated Project" },
-      { name: "author", content: "Lovable" },
-      { property: "og:title", content: "Lovable App" },
-      { property: "og:description", content: "Lovable Generated Project" },
+      { title: "Rafiki AI — Your warm AI friend" },
+      {
+        name: "description",
+        content:
+          "Rafiki is a warm, multilingual AI assistant created by Mr Daudi Kalunde from Tanzania. Deep answers, beautiful formatting, true friendship.",
+      },
+      { name: "author", content: "Mr Daudi Kalunde" },
+      { property: "og:title", content: "Rafiki AI — Your warm AI friend" },
+      {
+        property: "og:description",
+        content:
+          "A multilingual AI companion that explains things deeply and treats you like a friend.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
-      { name: "twitter:site", content: "@Lovable" },
     ],
     links: [
       {
@@ -101,7 +115,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className="dark">
       <head>
         <HeadContent />
       </head>
@@ -113,13 +127,50 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
+function AppLayout() {
+  const params = useParams({ strict: false }) as { threadId?: string };
+  const [open, setOpen] = useState(false);
+
+  return (
+    <div className="flex h-screen w-full overflow-hidden bg-background text-foreground">
+      <div className="hidden h-full w-72 shrink-0 border-r border-border md:block">
+        <Sidebar activeThreadId={params.threadId} />
+      </div>
+
+      <div className="flex h-full min-w-0 flex-1 flex-col">
+        <header className="flex h-14 shrink-0 items-center justify-between border-b border-border px-3 md:hidden">
+          <Sheet open={open} onOpenChange={setOpen}>
+            <SheetTrigger asChild>
+              <Button variant="ghost" size="icon" aria-label="Open menu">
+                <Menu className="size-5" />
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="left" className="w-72 p-0">
+              <Sidebar
+                activeThreadId={params.threadId}
+                onNavigate={() => setOpen(false)}
+              />
+            </SheetContent>
+          </Sheet>
+          <Wordmark />
+          <div className="w-9" />
+        </header>
+
+        <main className="min-h-0 flex-1">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  );
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
   return (
     <QueryClientProvider client={queryClient}>
-      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <Outlet />
+      <AppLayout />
+      <Toaster />
     </QueryClientProvider>
   );
 }
