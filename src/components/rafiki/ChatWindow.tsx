@@ -19,7 +19,7 @@ import { Shimmer } from "@/components/ai-elements/shimmer";
 import { deriveTitle, getThread, upsertThread } from "@/lib/chat-storage";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo } from "react";
 import { toast } from "sonner";
 
 const SUGGESTIONS = [
@@ -56,11 +56,6 @@ export function ChatWindow({ threadId }: { threadId: string }) {
       messages,
     });
   }, [messages, threadId]);
-
-  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  useEffect(() => {
-    textareaRef.current?.focus();
-  }, [threadId, status]);
 
   const isLoading = status === "submitted" || status === "streaming";
   const showEmpty = messages.length === 0;
@@ -124,7 +119,6 @@ export function ChatWindow({ threadId }: { threadId: string }) {
             }}
           >
             <PromptInputTextarea
-              ref={textareaRef}
               placeholder="Ask Rafiki anything — in any language…"
               autoFocus
             />
@@ -132,7 +126,6 @@ export function ChatWindow({ threadId }: { threadId: string }) {
               <PromptInputSubmit
                 status={status}
                 onStop={stop}
-                disabled={!isLoading && status !== "ready"}
                 className="bg-gradient-brand text-primary-foreground"
               />
             </PromptInputFooter>
