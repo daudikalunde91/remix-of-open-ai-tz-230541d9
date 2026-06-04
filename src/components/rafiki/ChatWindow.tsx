@@ -63,34 +63,6 @@ export function ChatWindow({ threadId }: { threadId: string }) {
     });
   }, [messages, threadId]);
 
-  // Speak toggle (persisted)
-  const [speakReplies, setSpeakReplies] = useState(false);
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    setSpeakReplies(window.localStorage.getItem(SPEAK_KEY) === "1");
-  }, []);
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    window.localStorage.setItem(SPEAK_KEY, speakReplies ? "1" : "0");
-    if (!speakReplies) cancelSpeech();
-  }, [speakReplies]);
-
-  // Speak finished assistant messages
-  const lastSpokenId = useRef<string | null>(null);
-  useEffect(() => {
-    if (!speakReplies) return;
-    if (status === "streaming" || status === "submitted") return;
-    const last = messages[messages.length - 1];
-    if (!last || last.role !== "assistant") return;
-    if (lastSpokenId.current === last.id) return;
-    const text = last.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
-    if (text) {
-      lastSpokenId.current = last.id;
-      speak(text);
-    }
-  }, [messages, status, speakReplies]);
-
-  useEffect(() => () => cancelSpeech(), []);
 
   const isLoading = status === "submitted" || status === "streaming";
   const showEmpty = messages.length === 0;
