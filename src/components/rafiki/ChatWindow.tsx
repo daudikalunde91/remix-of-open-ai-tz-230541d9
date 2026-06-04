@@ -25,7 +25,7 @@ import { useSpeechRecognition } from "@/hooks/use-speech";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type FileUIPart, type UIMessage } from "ai";
 import { Mic, MicOff, Paperclip, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { toast } from "sonner";
 
 const SUGGESTIONS = [
