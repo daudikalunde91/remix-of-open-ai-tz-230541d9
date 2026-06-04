@@ -224,66 +224,11 @@ function AttachButton() {
   const a = usePromptInputAttachments();
   return (
     <PromptInputButton
-      tooltip="Attach image"
+      tooltip="Attach image or document"
       onClick={() => a.openFileDialog()}
-      aria-label="Attach image"
+      aria-label="Attach image or document"
     >
-      <ImageIcon className="size-4" />
-    </PromptInputButton>
-  );
-}
-
-function MicButton() {
-  // Push text into the textarea via the form's textarea ref
-  const { listening, interim, start, stop, supported } = useSpeechRecognition({
-    onFinal: (text) => {
-      const ta = document.querySelector<HTMLTextAreaElement>(
-        'textarea[name="message"]',
-      );
-      if (!ta) return;
-      const current = ta.value;
-      const next = current ? `${current.trimEnd()} ${text}` : text;
-      // Set value + dispatch input so React picks it up
-      const setter = Object.getOwnPropertyDescriptor(
-        window.HTMLTextAreaElement.prototype,
-        "value",
-      )?.set;
-      setter?.call(ta, next);
-      ta.dispatchEvent(new Event("input", { bubbles: true }));
-      ta.focus();
-    },
-  });
-
-  if (!supported) return null;
-
-  return (
-    <PromptInputButton
-      tooltip={listening ? `Listening… ${interim}` : "Voice input"}
-      onClick={() => (listening ? stop() : start())}
-      aria-label={listening ? "Stop voice input" : "Start voice input"}
-      className={listening ? "text-destructive" : ""}
-    >
-      {listening ? <MicOff className="size-4" /> : <Mic className="size-4" />}
-    </PromptInputButton>
-  );
-}
-
-function SpeakToggle({
-  enabled,
-  onToggle,
-}: {
-  enabled: boolean;
-  onToggle: () => void;
-}) {
-  if (!isSpeechSynthesisSupported()) return null;
-  return (
-    <PromptInputButton
-      tooltip={enabled ? "Mute replies" : "Speak replies aloud"}
-      onClick={onToggle}
-      aria-label={enabled ? "Mute replies" : "Speak replies aloud"}
-      className={enabled ? "text-primary" : ""}
-    >
-      {enabled ? <Volume2 className="size-4" /> : <VolumeX className="size-4" />}
+      <Paperclip className="size-4" />
     </PromptInputButton>
   );
 }
