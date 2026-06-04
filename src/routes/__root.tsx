@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Menu } from "lucide-react";
 import { Wordmark } from "@/components/rafiki/Logo";
 import { Toaster } from "@/components/ui/sonner";
+import { TooltipProvider } from "@/components/ui/tooltip";
 
 function NotFoundComponent() {
   return (
@@ -169,8 +170,10 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <AppLayout />
-      <Toaster />
+      <TooltipProvider delayDuration={200}>
+        <AppLayout />
+        <Toaster />
+      </TooltipProvider>
     </QueryClientProvider>
   );
 }
