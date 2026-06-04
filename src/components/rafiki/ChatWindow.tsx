@@ -123,7 +123,7 @@ export function ChatWindow({ threadId }: { threadId: string }) {
       <div className="border-t border-border bg-background/80 backdrop-blur">
         <div className="mx-auto w-full max-w-3xl px-4 py-4">
           <PromptInput
-            accept="image/*"
+            accept="image/*,application/pdf,text/*,.md,.csv,.json,.doc,.docx,.txt"
             multiple
             maxFiles={4}
             maxFileSize={8 * 1024 * 1024}
@@ -133,8 +133,10 @@ export function ChatWindow({ threadId }: { threadId: string }) {
               const text = message.text.trim();
               const files = message.files ?? [];
               if ((!text && files.length === 0) || isLoading) return;
-              cancelSpeech();
-              await sendMessage({ text: text || "What do you see?", files });
+              await sendMessage({
+                text: text || "Please read the attached file(s) and tell me what's in them.",
+                files,
+              });
             }}
           >
             <AttachmentsPreview />
@@ -146,10 +148,6 @@ export function ChatWindow({ threadId }: { threadId: string }) {
               <PromptInputTools>
                 <AttachButton />
                 <MicButton />
-                <SpeakToggle
-                  enabled={speakReplies}
-                  onToggle={() => setSpeakReplies((v) => !v)}
-                />
               </PromptInputTools>
               <PromptInputSubmit
                 status={status}
