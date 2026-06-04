@@ -21,23 +21,11 @@ import {
 } from "@/components/ai-elements/prompt-input";
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { deriveTitle, getThread, upsertThread } from "@/lib/chat-storage";
-import {
-  cancelSpeech,
-  isSpeechSynthesisSupported,
-  speak,
-  useSpeechRecognition,
-} from "@/hooks/use-speech";
+import { useSpeechRecognition } from "@/hooks/use-speech";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type FileUIPart, type UIMessage } from "ai";
-import {
-  ImageIcon,
-  Mic,
-  MicOff,
-  Volume2,
-  VolumeX,
-  X,
-} from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Mic, MicOff, Paperclip, X } from "lucide-react";
+import { useEffect, useMemo } from "react";
 import { toast } from "sonner";
 
 const SUGGESTIONS = [
@@ -46,8 +34,6 @@ const SUGGESTIONS = [
   "Explain the difference between supervised and unsupervised learning.",
   "Nipe ushauri wa namna ya kujenga tabia ya kusoma kila siku.",
 ];
-
-const SPEAK_KEY = "rafiki.speakReplies";
 
 export function ChatWindow({ threadId }: { threadId: string }) {
   const initialMessages = useMemo<UIMessage[]>(() => {
@@ -77,34 +63,6 @@ export function ChatWindow({ threadId }: { threadId: string }) {
     });
   }, [messages, threadId]);
 
-  // Speak toggle (persisted)
-  const [speakReplies, setSpeakReplies] = useState(false);
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    setSpeakReplies(window.localStorage.getItem(SPEAK_KEY) === "1");
-  }, []);
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    window.localStorage.setItem(SPEAK_KEY, speakReplies ? "1" : "0");
-    if (!speakReplies) cancelSpeech();
-  }, [speakReplies]);
-
-  // Speak finished assistant messages
-  const lastSpokenId = useRef<string | null>(null);
-  useEffect(() => {
-    if (!speakReplies) return;
-    if (status === "streaming" || status === "submitted") return;
-    const last = messages[messages.length - 1];
-    if (!last || last.role !== "assistant") return;
-    if (lastSpokenId.current === last.id) return;
-    const text = last.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
-    if (text) {
-      lastSpokenId.current = last.id;
-      speak(text);
-    }
-  }, [messages, status, speakReplies]);
-
-  useEffect(() => () => cancelSpeech(), []);
 
   const isLoading = status === "submitted" || status === "streaming";
   const showEmpty = messages.length === 0;
@@ -165,7 +123,7 @@ export function ChatWindow({ threadId }: { threadId: string }) {
       <div className="border-t border-border bg-background/80 backdrop-blur">
         <div className="mx-auto w-full max-w-3xl px-4 py-4">
           <PromptInput
-            accept="image/*"
+            accept="image/*,application/pdf,text/*,.md,.csv,.json,.doc,.docx,.txt"
             multiple
             maxFiles={4}
             maxFileSize={8 * 1024 * 1024}
@@ -175,8 +133,10 @@ export function ChatWindow({ threadId }: { threadId: string }) {
               const text = message.text.trim();
               const files = message.files ?? [];
               if ((!text && files.length === 0) || isLoading) return;
-              cancelSpeech();
-              await sendMessage({ text: text || "What do you see?", files });
+              await sendMessage({
+                text: text || "Please read the attached file(s) and tell me what's in them.",
+                files,
+              });
             }}
           >
             <AttachmentsPreview />
@@ -188,10 +148,6 @@ export function ChatWindow({ threadId }: { threadId: string }) {
               <PromptInputTools>
                 <AttachButton />
                 <MicButton />
-                <SpeakToggle
-                  enabled={speakReplies}
-                  onToggle={() => setSpeakReplies((v) => !v)}
-                />
               </PromptInputTools>
               <PromptInputSubmit
                 status={status}
@@ -268,17 +224,16 @@ function AttachButton() {
   const a = usePromptInputAttachments();
   return (
     <PromptInputButton
-      tooltip="Attach image"
+      tooltip="Attach image or document"
       onClick={() => a.openFileDialog()}
-      aria-label="Attach image"
+      aria-label="Attach image or document"
     >
-      <ImageIcon className="size-4" />
+      <Paperclip className="size-4" />
     </PromptInputButton>
   );
 }
 
 function MicButton() {
-  // Push text into the textarea via the form's textarea ref
   const { listening, interim, start, stop, supported } = useSpeechRecognition({
     onFinal: (text) => {
       const ta = document.querySelector<HTMLTextAreaElement>(
@@ -287,7 +242,6 @@ function MicButton() {
       if (!ta) return;
       const current = ta.value;
       const next = current ? `${current.trimEnd()} ${text}` : text;
-      // Set value + dispatch input so React picks it up
       const setter = Object.getOwnPropertyDescriptor(
         window.HTMLTextAreaElement.prototype,
         "value",
@@ -308,26 +262,6 @@ function MicButton() {
       className={listening ? "text-destructive" : ""}
     >
       {listening ? <MicOff className="size-4" /> : <Mic className="size-4" />}
-    </PromptInputButton>
-  );
-}
-
-function SpeakToggle({
-  enabled,
-  onToggle,
-}: {
-  enabled: boolean;
-  onToggle: () => void;
-}) {
-  if (!isSpeechSynthesisSupported()) return null;
-  return (
-    <PromptInputButton
-      tooltip={enabled ? "Mute replies" : "Speak replies aloud"}
-      onClick={onToggle}
-      aria-label={enabled ? "Mute replies" : "Speak replies aloud"}
-      className={enabled ? "text-primary" : ""}
-    >
-      {enabled ? <Volume2 className="size-4" /> : <VolumeX className="size-4" />}
     </PromptInputButton>
   );
 }
