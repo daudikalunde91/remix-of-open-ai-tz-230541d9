@@ -21,22 +21,10 @@ import {
 } from "@/components/ai-elements/prompt-input";
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { deriveTitle, getThread, upsertThread } from "@/lib/chat-storage";
-import {
-  cancelSpeech,
-  isSpeechSynthesisSupported,
-  speak,
-  useSpeechRecognition,
-} from "@/hooks/use-speech";
+import { useSpeechRecognition } from "@/hooks/use-speech";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type FileUIPart, type UIMessage } from "ai";
-import {
-  ImageIcon,
-  Mic,
-  MicOff,
-  Volume2,
-  VolumeX,
-  X,
-} from "lucide-react";
+import { FileText, Mic, MicOff, Paperclip, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -46,8 +34,6 @@ const SUGGESTIONS = [
   "Explain the difference between supervised and unsupervised learning.",
   "Nipe ushauri wa namna ya kujenga tabia ya kusoma kila siku.",
 ];
-
-const SPEAK_KEY = "rafiki.speakReplies";
 
 export function ChatWindow({ threadId }: { threadId: string }) {
   const initialMessages = useMemo<UIMessage[]>(() => {
