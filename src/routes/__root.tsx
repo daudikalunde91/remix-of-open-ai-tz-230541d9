@@ -100,6 +100,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
+      { name: "twitter:title", content: "Rafiki AI — Your warm AI friend" },
+      { name: "description", content: "Daudi's Friendly AI is a web application that provides a helpful and engaging AI assistant experience." },
+      { property: "og:description", content: "Daudi's Friendly AI is a web application that provides a helpful and engaging AI assistant experience." },
+      { name: "twitter:description", content: "Daudi's Friendly AI is a web application that provides a helpful and engaging AI assistant experience." },
+      { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/cc49e9e2-2bbf-4259-b8aa-16b805705130/id-preview-6ad3df11--6a7ba937-3d1e-484b-8dd0-05b714b49000.lovable.app-1780585348795.png" },
+      { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/cc49e9e2-2bbf-4259-b8aa-16b805705130/id-preview-6ad3df11--6a7ba937-3d1e-484b-8dd0-05b714b49000.lovable.app-1780585348795.png" },
     ],
     links: [
       {
