@@ -233,6 +233,39 @@ function AttachButton() {
   );
 }
 
+function MicButton() {
+  const { listening, interim, start, stop, supported } = useSpeechRecognition({
+    onFinal: (text) => {
+      const ta = document.querySelector<HTMLTextAreaElement>(
+        'textarea[name="message"]',
+      );
+      if (!ta) return;
+      const current = ta.value;
+      const next = current ? `${current.trimEnd()} ${text}` : text;
+      const setter = Object.getOwnPropertyDescriptor(
+        window.HTMLTextAreaElement.prototype,
+        "value",
+      )?.set;
+      setter?.call(ta, next);
+      ta.dispatchEvent(new Event("input", { bubbles: true }));
+      ta.focus();
+    },
+  });
+
+  if (!supported) return null;
+
+  return (
+    <PromptInputButton
+      tooltip={listening ? `Listening… ${interim}` : "Voice input"}
+      onClick={() => (listening ? stop() : start())}
+      aria-label={listening ? "Stop voice input" : "Start voice input"}
+      className={listening ? "text-destructive" : ""}
+    >
+      {listening ? <MicOff className="size-4" /> : <Mic className="size-4" />}
+    </PromptInputButton>
+  );
+}
+
 function EmptyState({ onPick }: { onPick: (text: string) => void }) {
   return (
     <div className="flex flex-col items-center justify-center gap-6 py-10 text-center">
