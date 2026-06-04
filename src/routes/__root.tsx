@@ -170,8 +170,10 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <AppLayout />
-      <Toaster />
+      <TooltipProvider delayDuration={200}>
+        <AppLayout />
+        <Toaster />
+      </TooltipProvider>
     </QueryClientProvider>
   );
 }
