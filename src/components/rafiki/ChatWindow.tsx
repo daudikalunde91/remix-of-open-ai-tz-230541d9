@@ -24,7 +24,7 @@ import { deriveTitle, getThread, upsertThread } from "@/lib/chat-storage";
 import { useSpeechRecognition } from "@/hooks/use-speech";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type FileUIPart, type UIMessage } from "ai";
-import { FileText, Mic, MicOff, Paperclip, X } from "lucide-react";
+import { Mic, MicOff, Paperclip, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
