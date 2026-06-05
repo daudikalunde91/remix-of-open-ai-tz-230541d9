@@ -42,13 +42,13 @@ Format substantive answers in clean markdown so they are a pleasure to read (but
 
 Always be kind, sharp, and genuinely helpful — like the best rafiki anyone could have.`;
 
-type ChatRequestBody = { messages?: unknown };
+type ChatRequestBody = { messages?: unknown; memoryContext?: unknown };
 
 export const Route = createFileRoute("/api/chat")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const { messages } = (await request.json()) as ChatRequestBody;
+        const { messages, memoryContext } = (await request.json()) as ChatRequestBody;
         if (!Array.isArray(messages)) {
           return new Response("Messages are required", { status: 400 });
         }
@@ -58,12 +58,22 @@ export const Route = createFileRoute("/api/chat")({
           return new Response("Missing LOVABLE_API_KEY", { status: 500 });
         }
 
+        // Inject the user's persistent memories into the system prompt so the
+        // assistant naturally references what it knows about them.
+        let system = SYSTEM_PROMPT;
+        if (typeof memoryContext === "string" && memoryContext.trim().length > 0) {
+          system +=
+            "\n\n## WHAT YOU KNOW ABOUT THIS USER (from long-term memory)\n" +
+            "Use these facts naturally when relevant. Do NOT recite them unprompted.\n\n" +
+            memoryContext.trim();
+        }
+
         try {
           const gateway = createLovableAiGatewayProvider(key);
           const model = gateway("google/gemini-3-flash-preview");
           const result = streamText({
             model,
-            system: SYSTEM_PROMPT,
+            system,
             messages: await convertToModelMessages(messages as UIMessage[]),
           });
 
@@ -72,6 +82,7 @@ export const Route = createFileRoute("/api/chat")({
           });
         } catch (err) {
           const message = err instanceof Error ? err.message : "Unknown error";
+          console.error("[api/chat] error:", message);
           return new Response(message, { status: 500 });
         }
       },

@@ -20,12 +20,22 @@ import {
   usePromptInputAttachments,
 } from "@/components/ai-elements/prompt-input";
 import { Shimmer } from "@/components/ai-elements/shimmer";
+import { Button } from "@/components/ui/button";
 import { deriveTitle, getThread, upsertThread } from "@/lib/chat-storage";
+import {
+  addMemory,
+  buildMemoryContext,
+  clearMemories,
+  deleteMemory,
+  extractMemories,
+  loadMemories,
+  parseMemoryCommand,
+} from "@/lib/memory";
 import { useSpeechRecognition } from "@/hooks/use-speech";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type FileUIPart, type UIMessage } from "ai";
-import { Mic, MicOff, Paperclip, X } from "lucide-react";
-import { useEffect, useMemo } from "react";
+import { Check, Copy, Mic, MicOff, Paperclip, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 const SUGGESTIONS = [
@@ -40,15 +50,46 @@ export function ChatWindow({ threadId }: { threadId: string }) {
     return getThread(threadId)?.messages ?? [];
   }, [threadId]);
 
-  const transport = useMemo(() => new DefaultChatTransport({ api: "/api/chat" }), []);
+  // Pass current memory snapshot with every request so server can inject it
+  // into the system prompt. Resolved at send time => always fresh.
+  const transport = useMemo(
+    () =>
+      new DefaultChatTransport({
+        api: "/api/chat",
+        body: () => ({ memoryContext: buildMemoryContext() }),
+      }),
+    [],
+  );
 
-  const { messages, sendMessage, status, error, stop } = useChat({
+  const { messages, sendMessage, setMessages, status, error, stop } = useChat({
     id: threadId,
     messages: initialMessages,
     transport,
     onError: (err) => {
-      console.error(err);
-      toast.error(err.message || "Something went wrong. Please try again.");
+      console.error("[chat:error]", err);
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        toast.error("Please check your internet connection and try again.");
+      } else if (/timeout|timed out/i.test(err.message)) {
+        toast.error("The request took too long to complete. Please try again.");
+      } else if (/network|fetch/i.test(err.message)) {
+        toast.error("Your network appears to be slow. Please wait or try again.");
+      } else {
+        toast.error(err.message || "Something went wrong. Please try again later.");
+      }
+    },
+    onFinish: ({ message }) => {
+      // Auto-extract memories from the user's last message after a successful reply.
+      const lastUser = [...messages, message].reverse().find((m) => m.role === "user");
+      if (!lastUser) return;
+      const text = lastUser.parts
+        .map((p) => (p.type === "text" ? p.text : ""))
+        .join(" ");
+      const facts = extractMemories(text);
+      let saved = 0;
+      for (const f of facts) {
+        if (addMemory(f)) saved++;
+      }
+      if (saved > 0) toast.success("I've remembered that for future conversations.");
     },
   });
 
@@ -63,9 +104,68 @@ export function ChatWindow({ threadId }: { threadId: string }) {
     });
   }, [messages, threadId]);
 
-
   const isLoading = status === "submitted" || status === "streaming";
   const showEmpty = messages.length === 0;
+
+  /** Append a local assistant message (used for memory commands — no API call). */
+  const pushLocalAssistant = (text: string) => {
+    const m: UIMessage = {
+      id: "local_" + Math.random().toString(36).slice(2, 10),
+      role: "assistant",
+      parts: [{ type: "text", text }],
+    };
+    setMessages((prev) => [...prev, m]);
+  };
+  const pushLocalUser = (text: string) => {
+    const m: UIMessage = {
+      id: "local_" + Math.random().toString(36).slice(2, 10),
+      role: "user",
+      parts: [{ type: "text", text }],
+    };
+    setMessages((prev) => [...prev, m]);
+  };
+
+  /** Handle in-app memory commands locally, returning true if handled. */
+  const handleMemoryCommand = (text: string): boolean => {
+    const cmd = parseMemoryCommand(text);
+    if (!cmd) return false;
+    pushLocalUser(text);
+    if (cmd.kind === "show") {
+      const list = loadMemories();
+      if (list.length === 0) {
+        pushLocalAssistant("I don't have any saved memories about you yet. Tell me anything you'd like me to remember!");
+      } else {
+        pushLocalAssistant(
+          "Here's what I remember about you:\n\n" +
+            list.map((m, i) => `${i + 1}. ${m.content}`).join("\n"),
+        );
+      }
+      return true;
+    }
+    if (cmd.kind === "clear") {
+      clearMemories();
+      pushLocalAssistant("Memory removed. I've cleared everything I knew about you.");
+      return true;
+    }
+    if (cmd.kind === "forget") {
+      const q = cmd.query.toLowerCase();
+      const list = loadMemories();
+      const match = list.find((m) => m.content.toLowerCase().includes(q));
+      if (match) {
+        deleteMemory(match.id);
+        pushLocalAssistant(`Memory removed: "${match.content}"`);
+      } else {
+        pushLocalAssistant(`I couldn't find a memory matching "${cmd.query}".`);
+      }
+      return true;
+    }
+    if (cmd.kind === "update") {
+      addMemory(cmd.query);
+      pushLocalAssistant("Memory updated successfully.");
+      return true;
+    }
+    return false;
+  };
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -85,17 +185,20 @@ export function ChatWindow({ threadId }: { threadId: string }) {
                 return (
                   <Message key={m.id} from={m.role}>
                     {m.role === "assistant" ? (
-                      <div className="flex items-start gap-3">
+                      <div className="flex w-full min-w-0 items-start gap-3">
                         <Logo size={28} className="mt-0.5 shrink-0" />
-                        <MessageContent className="prose prose-sm prose-neutral dark:prose-invert max-w-none">
-                          {files.length > 0 && <AttachmentList files={files} />}
-                          <MessageResponse>{text}</MessageResponse>
-                        </MessageContent>
+                        <div className="flex min-w-0 flex-1 flex-col">
+                          <MessageContent className="rafiki-markdown prose prose-sm prose-neutral dark:prose-invert max-w-none">
+                            {files.length > 0 && <AttachmentList files={files} />}
+                            <MessageResponse>{text}</MessageResponse>
+                          </MessageContent>
+                          {text && <CopyAction text={text} />}
+                        </div>
                       </div>
                     ) : (
                       <MessageContent className="group-[.is-user]:!bg-chat-user group-[.is-user]:!text-chat-user-foreground group-[.is-user]:shadow-glow">
                         {files.length > 0 && <AttachmentList files={files} />}
-                        {text && <p className="whitespace-pre-wrap">{text}</p>}
+                        {text && <p className="whitespace-pre-wrap break-words">{text}</p>}
                       </MessageContent>
                     )}
                   </Message>
@@ -133,6 +236,17 @@ export function ChatWindow({ threadId }: { threadId: string }) {
               const text = message.text.trim();
               const files = message.files ?? [];
               if ((!text && files.length === 0) || isLoading) return;
+
+              if (typeof navigator !== "undefined" && !navigator.onLine) {
+                toast.error("Please check your internet connection and try again.");
+                return;
+              }
+
+              // Intercept memory commands locally — no API call needed.
+              if (text && files.length === 0 && handleMemoryCommand(text)) {
+                return;
+              }
+
               await sendMessage({
                 text: text || "Please read the attached file(s) and tell me what's in them.",
                 files,
@@ -151,6 +265,7 @@ export function ChatWindow({ threadId }: { threadId: string }) {
               </PromptInputTools>
               <PromptInputSubmit
                 status={status}
+                disabled={isLoading}
                 onStop={stop}
                 className="bg-gradient-brand text-primary-foreground"
               />
@@ -161,6 +276,34 @@ export function ChatWindow({ threadId }: { threadId: string }) {
           </p>
         </div>
       </div>
+    </div>
+  );
+}
+
+function CopyAction({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  const onCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      toast.success("Content copied successfully.");
+      setTimeout(() => setCopied(false), 1600);
+    } catch {
+      toast.error("Couldn't copy to clipboard.");
+    }
+  };
+  return (
+    <div className="mt-1 flex">
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        onClick={onCopy}
+        className="h-7 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground"
+      >
+        {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+        {copied ? "Copied" : "Copy"}
+      </Button>
     </div>
   );
 }
