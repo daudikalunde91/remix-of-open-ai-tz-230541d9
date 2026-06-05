@@ -153,3 +153,43 @@
   }
   .shadow-glow { box-shadow: var(--shadow-glow); }
 }
+
+/* Markdown / long-document overflow safety for AI responses.
+   Ensures code, tables, and long lines never break the layout on any device. */
+.rafiki-markdown {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.rafiki-markdown pre {
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: pre;
+  -webkit-overflow-scrolling: touch;
+}
+.rafiki-markdown pre code {
+  white-space: pre;
+  word-break: normal;
+  overflow-wrap: normal;
+}
+.rafiki-markdown :not(pre) > code {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.rafiki-markdown img,
+.rafiki-markdown video,
+.rafiki-markdown svg {
+  max-width: 100%;
+  height: auto;
+}
+.rafiki-markdown table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+.rafiki-markdown a {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
