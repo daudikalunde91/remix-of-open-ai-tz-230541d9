@@ -5,7 +5,7 @@ import { useTheme } from "@/hooks/use-theme";
 import { deleteThread, loadThreads, newThreadId, type ChatThread } from "@/lib/chat-storage";
 import { cn } from "@/lib/utils";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Moon, Plus, Sun, Trash2 } from "lucide-react";
+import { Brain, Moon, Plus, Sun, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 
 export function Sidebar({
@@ -104,6 +104,14 @@ export function Sidebar({
       </ScrollArea>
 
       <div className="mt-auto border-t border-sidebar-border px-3 py-3">
+        <Link
+          to="/memory"
+          onClick={onNavigate}
+          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
+        >
+          <Brain className="size-4" />
+          Memory
+        </Link>
         <button
           type="button"
           onClick={toggle}
