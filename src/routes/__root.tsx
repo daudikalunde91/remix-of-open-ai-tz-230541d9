@@ -6,19 +6,14 @@ import {
   useRouter,
   HeadContent,
   Scripts,
-  useParams,
 } from "@tanstack/react-router";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
-import { Sidebar } from "@/components/rafiki/Sidebar";
-import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
-import { Button } from "@/components/ui/button";
-import { Menu } from "lucide-react";
-import { Wordmark } from "@/components/rafiki/Logo";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { supabase } from "@/integrations/supabase/client";
 
 function NotFoundComponent() {
   return (
@@ -89,7 +84,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       {
         name: "description",
         content:
-          "Rafiki is a warm, multilingual AI assistant created by Mr Daudi Kalunde from Tanzania. Deep answers, beautiful formatting, true friendship.",
+          "Rafiki is a warm, multilingual AI assistant created by Mr Daudi Kalunde from Tanzania.",
       },
       { name: "author", content: "Mr Daudi Kalunde" },
       { property: "og:title", content: "Rafiki AI — Your warm AI friend" },
@@ -100,19 +95,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
-      { name: "twitter:title", content: "Rafiki AI — Your warm AI friend" },
-      { name: "description", content: "Friendly AI is a web application that provides a helpful and engaging AI assistant experience." },
-      { property: "og:description", content: "Friendly AI is a web application that provides a helpful and engaging AI assistant experience." },
-      { name: "twitter:description", content: "Friendly AI is a web application that provides a helpful and engaging AI assistant experience." },
-      { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/cc49e9e2-2bbf-4259-b8aa-16b805705130/id-preview-6ad3df11--6a7ba937-3d1e-484b-8dd0-05b714b49000.lovable.app-1780585348795.png" },
-      { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/cc49e9e2-2bbf-4259-b8aa-16b805705130/id-preview-6ad3df11--6a7ba937-3d1e-484b-8dd0-05b714b49000.lovable.app-1780585348795.png" },
     ],
-    links: [
-      {
-        rel: "stylesheet",
-        href: appCss,
-      },
-    ],
+    links: [{ rel: "stylesheet", href: appCss }],
   }),
   shellComponent: RootShell,
   component: RootComponent,
@@ -134,50 +118,23 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
-function AppLayout() {
-  const params = useParams({ strict: false }) as { threadId?: string };
-  const [open, setOpen] = useState(false);
-
-  return (
-    <div className="flex h-screen w-full overflow-hidden bg-background text-foreground">
-      <div className="hidden h-full w-72 shrink-0 border-r border-border md:block">
-        <Sidebar activeThreadId={params.threadId} />
-      </div>
-
-      <div className="flex h-full min-w-0 flex-1 flex-col">
-        <header className="flex h-14 shrink-0 items-center justify-between border-b border-border px-3 md:hidden">
-          <Sheet open={open} onOpenChange={setOpen}>
-            <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label="Open menu">
-                <Menu className="size-5" />
-              </Button>
-            </SheetTrigger>
-            <SheetContent side="left" className="w-72 p-0">
-              <Sidebar
-                activeThreadId={params.threadId}
-                onNavigate={() => setOpen(false)}
-              />
-            </SheetContent>
-          </Sheet>
-          <Wordmark />
-          <div className="w-9" />
-        </header>
-
-        <main className="min-h-0 flex-1">
-          <Outlet />
-        </main>
-      </div>
-    </div>
-  );
-}
-
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const router = useRouter();
+
+  useEffect(() => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
+      if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
+      router.invalidate();
+      if (event !== "SIGNED_OUT") queryClient.invalidateQueries();
+    });
+    return () => sub.subscription.unsubscribe();
+  }, [router, queryClient]);
 
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider delayDuration={200}>
-        <AppLayout />
+        <Outlet />
         <Toaster />
       </TooltipProvider>
     </QueryClientProvider>
