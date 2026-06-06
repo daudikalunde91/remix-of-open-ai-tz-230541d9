@@ -1,12 +1,24 @@
 import { Logo, Wordmark } from "@/components/rafiki/Logo";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useTheme } from "@/hooks/use-theme";
+import { supabase } from "@/integrations/supabase/client";
 import { deleteThread, loadThreads, newThreadId, type ChatThread } from "@/lib/chat-storage";
 import { cn } from "@/lib/utils";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Brain, Moon, Plus, Sun, Trash2 } from "lucide-react";
+import { Brain, LogOut, Moon, Plus, Sun, Trash2, User } from "lucide-react";
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
+
+type ProfileRow = { full_name: string | null; username: string | null; avatar_url: string | null };
 
 export function Sidebar({
   activeThreadId,
@@ -16,6 +28,8 @@ export function Sidebar({
   onNavigate?: () => void;
 }) {
   const [threads, setThreads] = useState<ChatThread[]>([]);
+  const [profile, setProfile] = useState<ProfileRow | null>(null);
+  const [email, setEmail] = useState<string>("");
   const { theme, toggle } = useTheme();
   const navigate = useNavigate();
 
@@ -30,6 +44,25 @@ export function Sidebar({
     };
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const { data } = await supabase.auth.getUser();
+      const user = data.user;
+      if (!user || !active) return;
+      setEmail(user.email ?? "");
+      const { data: p } = await supabase
+        .from("profiles")
+        .select("full_name, username, avatar_url")
+        .eq("id", user.id)
+        .maybeSingle();
+      if (active) setProfile(p ?? null);
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const handleNew = () => {
     const id = newThreadId();
     navigate({ to: "/$threadId", params: { threadId: id } });
@@ -41,6 +74,15 @@ export function Sidebar({
     setThreads(loadThreads());
     if (id === activeThreadId) navigate({ to: "/" });
   };
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    toast.success("Signed out. See you soon!");
+    navigate({ to: "/auth", replace: true });
+  };
+
+  const displayName = profile?.full_name || profile?.username || email || "You";
+  const initial = (displayName || "?").trim().charAt(0).toUpperCase();
 
   return (
     <aside className="flex h-full w-full flex-col bg-sidebar text-sidebar-foreground">
@@ -120,6 +162,49 @@ export function Sidebar({
           {theme === "dark" ? <Sun className="size-4" /> : <Moon className="size-4" />}
           {theme === "dark" ? "Light mode" : "Dark mode"}
         </button>
+
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              className="mt-2 flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors hover:bg-sidebar-accent"
+            >
+              <div className="grid size-9 shrink-0 place-content-center rounded-full bg-gradient-brand text-sm font-semibold text-primary-foreground">
+                {profile?.avatar_url ? (
+                  <img
+                    src={profile.avatar_url}
+                    alt=""
+                    className="size-9 rounded-full object-cover"
+                  />
+                ) : (
+                  initial
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium text-foreground">{displayName}</p>
+                {profile?.username && (
+                  <p className="truncate text-xs text-muted-foreground">@{profile.username}</p>
+                )}
+              </div>
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-56">
+            <DropdownMenuLabel className="font-normal">
+              <div className="flex flex-col">
+                <span className="text-sm font-medium">{displayName}</span>
+                <span className="truncate text-xs text-muted-foreground">{email}</span>
+              </div>
+            </DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => navigate({ to: "/memory" })}>
+              <User className="mr-2 size-4" /> Profile & Memory
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={handleLogout} className="text-destructive focus:text-destructive">
+              <LogOut className="mr-2 size-4" /> Sign out
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+
         <div className="mt-2 flex items-center gap-2 px-3 py-2 text-[11px] text-muted-foreground">
           <Logo size={16} />
           <span>Crafted by Mr Daudi Kalunde · Tanzania</span>

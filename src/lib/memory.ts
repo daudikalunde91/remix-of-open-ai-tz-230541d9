@@ -1,5 +1,8 @@
-// Persistent Memory System (localStorage-based)
-// Stores long-term facts about the user, separate from chat history.
+// Persistent Memory System — namespaced per Supabase user.
+// Falls back to "anon" prefix before sign-in (the chat is gated, so this
+// is essentially a safety net during auth state transitions).
+
+import { supabase } from "@/integrations/supabase/client";
 
 export type Memory = {
   id: string;
@@ -7,22 +10,42 @@ export type Memory = {
   createdAt: number;
 };
 
-const MEM_KEY = "rafiki.memories.v1";
-const UID_KEY = "rafiki.user.id";
+const UID_KEY_FALLBACK = "rafiki.user.id";
+let currentUid = "anon";
 
 function isBrowser() {
   return typeof window !== "undefined";
 }
 
+function memKey(uid: string) {
+  return `rafiki.memories.v1.${uid}`;
+}
+
+// Initialize from current session + listen for changes.
+if (isBrowser()) {
+  supabase.auth.getSession().then(({ data }) => {
+    const uid = data.session?.user.id;
+    if (uid && uid !== currentUid) {
+      currentUid = uid;
+      window.dispatchEvent(new CustomEvent("rafiki:memories-updated"));
+    }
+  });
+  supabase.auth.onAuthStateChange((_event, session) => {
+    const uid = session?.user.id ?? "anon";
+    if (uid !== currentUid) {
+      currentUid = uid;
+      window.dispatchEvent(new CustomEvent("rafiki:memories-updated"));
+    }
+  });
+}
+
 export function getUserId(): string {
+  if (currentUid !== "anon") return currentUid;
   if (!isBrowser()) return "anon";
-  let id = window.localStorage.getItem(UID_KEY);
+  let id = window.localStorage.getItem(UID_KEY_FALLBACK);
   if (!id) {
-    id =
-      "u_" +
-      Math.random().toString(36).slice(2, 10) +
-      Date.now().toString(36).slice(-4);
-    window.localStorage.setItem(UID_KEY, id);
+    id = "u_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+    window.localStorage.setItem(UID_KEY_FALLBACK, id);
   }
   return id;
 }
@@ -30,7 +53,7 @@ export function getUserId(): string {
 export function loadMemories(): Memory[] {
   if (!isBrowser()) return [];
   try {
-    const raw = window.localStorage.getItem(MEM_KEY);
+    const raw = window.localStorage.getItem(memKey(getUserId()));
     if (!raw) return [];
     const parsed = JSON.parse(raw) as Memory[];
     return Array.isArray(parsed) ? parsed : [];
@@ -41,7 +64,7 @@ export function loadMemories(): Memory[] {
 
 function saveMemories(list: Memory[]) {
   if (!isBrowser()) return;
-  window.localStorage.setItem(MEM_KEY, JSON.stringify(list));
+  window.localStorage.setItem(memKey(getUserId()), JSON.stringify(list));
   window.dispatchEvent(new CustomEvent("rafiki:memories-updated"));
 }
 
@@ -53,7 +76,6 @@ export function addMemory(content: string): Memory | null {
   const trimmed = content.trim();
   if (!trimmed || trimmed.length < 3 || trimmed.length > 300) return null;
   const list = loadMemories();
-  // dedupe (case-insensitive)
   if (list.some((m) => normalize(m.content) === normalize(trimmed))) return null;
   const mem: Memory = {
     id: "m_" + Math.random().toString(36).slice(2, 10),
@@ -143,8 +165,6 @@ export function parseMemoryCommand(text: string): MemoryCommand | null {
   if (u) return { kind: "update", query: u[1] };
   return null;
 }
-
-// ---- Prompt injection --------------------------------------------------
 
 export function buildMemoryContext(): string {
   const list = loadMemories();
