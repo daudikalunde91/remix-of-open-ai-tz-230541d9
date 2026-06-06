@@ -1,7 +1,7 @@
 import { ChatWindow } from "@/components/rafiki/ChatWindow";
 import { createFileRoute } from "@tanstack/react-router";
 
-export const Route = createFileRoute("/$threadId")({
+export const Route = createFileRoute("/_authenticated/$threadId")({
   component: ThreadPage,
 });
 

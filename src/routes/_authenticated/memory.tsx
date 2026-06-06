@@ -3,7 +3,6 @@ import {
   addMemory,
   clearMemories,
   deleteMemory,
-  getUserId,
   loadMemories,
   type Memory,
 } from "@/lib/memory";
@@ -12,29 +11,18 @@ import { ArrowLeft, Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
-export const Route = createFileRoute("/memory")({
+export const Route = createFileRoute("/_authenticated/memory")({
   component: MemoryPage,
-  head: () => ({
-    meta: [
-      { title: "Memory · Rafiki AI" },
-      {
-        name: "description",
-        content: "Manage what Rafiki remembers about you. Add, edit, or delete saved memories at any time.",
-      },
-    ],
-  }),
 });
 
 function MemoryPage() {
   const [memories, setMemories] = useState<Memory[]>([]);
   const [draft, setDraft] = useState("");
-  const [userId, setUserId] = useState("");
 
   const refresh = () => setMemories(loadMemories());
 
   useEffect(() => {
     refresh();
-    setUserId(getUserId());
     const sync = () => refresh();
     window.addEventListener("rafiki:memories-updated", sync);
     return () => window.removeEventListener("rafiki:memories-updated", sync);
@@ -60,7 +48,7 @@ function MemoryPage() {
   const handleClear = () => {
     if (!confirm("Delete all saved memories? This cannot be undone.")) return;
     clearMemories();
-    toast.success("Memory removed.");
+    toast.success("Memory cleared.");
     refresh();
   };
 
@@ -76,9 +64,8 @@ function MemoryPage() {
       <header className="mb-6">
         <h1 className="text-2xl font-semibold tracking-tight">Memory</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          What Rafiki remembers about you across conversations. Stored locally in this browser only.
+          What Rafiki remembers about you across conversations. Linked to your account.
         </p>
-        <p className="mt-1 text-[11px] text-muted-foreground/80">User ID: {userId}</p>
       </header>
 
       <section className="mb-6 rounded-xl border border-border bg-card p-4">
@@ -120,8 +107,8 @@ function MemoryPage() {
 
         {memories.length === 0 ? (
           <div className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
-            No memories yet. Tell Rafiki things like "My name is…", "I study…", or "Remember that…"
-            and they'll show up here.
+            No memories yet. Tell Rafiki things like "My name is…", "I study…", or "Remember
+            that…" and they'll show up here.
           </div>
         ) : (
           <ul className="flex flex-col gap-2">
