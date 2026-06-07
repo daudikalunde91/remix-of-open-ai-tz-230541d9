@@ -1,2 +1,4 @@
 User-agent: *
 Allow: /
+
+Sitemap: https://rafikii-ai.lovable.app/sitemap.xml

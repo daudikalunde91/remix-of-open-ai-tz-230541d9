@@ -9,9 +9,23 @@ import { toast } from "sonner";
 
 export const Route = createFileRoute("/reset-password")({
   component: ResetPasswordPage,
-  head: () => ({
-    meta: [{ title: "Reset password · Rafiki AI" }],
-  }),
+  head: () => {
+    const url = "https://rafikii-ai.lovable.app/reset-password";
+    const title = "Reset your Rafiki AI password";
+    const description =
+      "Choose a new password to regain access to your Rafiki AI account.";
+    return {
+      meta: [
+        { title },
+        { name: "description", content: description },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+        { property: "og:url", content: url },
+        { name: "robots", content: "noindex, follow" },
+      ],
+      links: [{ rel: "canonical", href: url }],
+    };
+  },
 });
 
 function ResetPasswordPage() {

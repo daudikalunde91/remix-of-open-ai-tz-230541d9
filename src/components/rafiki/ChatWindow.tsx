@@ -305,6 +305,7 @@ function CopyAction({ text }: { text: string }) {
         variant="ghost"
         size="sm"
         onClick={onCopy}
+        aria-label="Copy message text"
         className="h-7 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground"
       >
         {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
@@ -421,7 +422,7 @@ function EmptyState({ onPick }: { onPick: (text: string) => void }) {
       <Logo size={72} className="shadow-glow" />
       <div className="space-y-2">
         <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-          Karibu, <span className="text-gradient-brand">rafiki</span>.
+          Rafiki AI — <span className="text-gradient-brand">Your warm AI friend</span>
         </h1>
         <p className="mx-auto max-w-md text-sm text-muted-foreground">
           I'm Rafiki — your warm, deeply-thinking AI friend. Ask me anything in any language,

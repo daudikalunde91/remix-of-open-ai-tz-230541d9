@@ -14,12 +14,22 @@ import { z } from "zod";
 
 export const Route = createFileRoute("/auth")({
   component: AuthPage,
-  head: () => ({
-    meta: [
-      { title: "Sign in · Rafiki AI" },
-      { name: "description", content: "Sign in or create an account to chat with Rafiki AI." },
-    ],
-  }),
+  head: () => {
+    const url = "https://rafikii-ai.lovable.app/auth";
+    const title = "Sign in or create your Rafiki AI account";
+    const description =
+      "Sign in or create a free account to chat with Rafiki, your warm multilingual AI friend.";
+    return {
+      meta: [
+        { title },
+        { name: "description", content: description },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+        { property: "og:url", content: url },
+      ],
+      links: [{ rel: "canonical", href: url }],
+    };
+  },
 });
 
 function passwordStrength(pw: string): { score: number; label: string; color: string } {
