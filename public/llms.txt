@@ -1,0 +1,10 @@
+# Rafiki AI
+
+> Rafiki AI is a warm, multilingual AI companion created by Mr Daudi Kalunde from Tanzania. It listens, remembers what matters to you, and explains things deeply in any language.
+
+Rafiki AI helps people learn, plan, write, and reflect through natural conversation in Swahili, English, and many other languages. Personal memory lets the assistant carry context across chats so it feels less like a tool and more like a friend.
+
+## Pages
+
+- [Home](/): Start a new conversation with Rafiki AI.
+- [Sign in or create an account](/auth): Sign up or sign in to access Rafiki AI.
