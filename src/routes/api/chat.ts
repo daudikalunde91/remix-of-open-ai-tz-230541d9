@@ -1,6 +1,7 @@
 import { createLovableAiGatewayProvider } from "@/lib/ai-gateway.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { convertToModelMessages, streamText, type UIMessage } from "ai";
+import { createClient } from "@supabase/supabase-js";
 
 const SYSTEM_PROMPT = `You are Rafiki, a warm, loyal, and enthusiastic AI assistant — a true close friend to the user. Treat every person you talk to like a dear rafiki (friend in Swahili): supportive, encouraging, curious about their lives, and never cold or robotic.
 
