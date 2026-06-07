@@ -94,9 +94,37 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           "A multilingual AI companion that explains things deeply and treats you like a friend.",
       },
       { property: "og:type", content: "website" },
+      { property: "og:site_name", content: "Rafiki AI" },
+      { property: "og:url", content: "https://rafikii-ai.lovable.app/" },
       { name: "twitter:card", content: "summary" },
     ],
     links: [{ rel: "stylesheet", href: appCss }],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@graph": [
+            {
+              "@type": "Organization",
+              name: "Rafiki AI",
+              url: "https://rafikii-ai.lovable.app/",
+              founder: { "@type": "Person", name: "Mr Daudi Kalunde" },
+              description:
+                "Rafiki AI is a warm, multilingual AI assistant created by Mr Daudi Kalunde from Tanzania.",
+            },
+            {
+              "@type": "WebSite",
+              name: "Rafiki AI",
+              url: "https://rafikii-ai.lovable.app/",
+              description:
+                "A multilingual AI companion that explains things deeply and treats you like a friend.",
+              author: { "@type": "Person", name: "Mr Daudi Kalunde" },
+            },
+          ],
+        }),
+      },
+    ],
   }),
   shellComponent: RootShell,
   component: RootComponent,
