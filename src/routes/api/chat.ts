@@ -109,7 +109,7 @@ export const Route = createFileRoute("/api/chat")({
         } catch (err) {
           const message = err instanceof Error ? err.message : "Unknown error";
           console.error("[api/chat] error:", message);
-          return new Response(message, { status: 500 });
+          return new Response("An error occurred. Please try again.", { status: 500 });
         }
       },
     },
