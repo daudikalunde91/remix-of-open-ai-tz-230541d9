@@ -13,6 +13,23 @@ import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/memory")({
   component: MemoryPage,
+  head: () => {
+    const url = "https://rafikii-ai.lovable.app/memory";
+    const title = "Your memories · Rafiki AI";
+    const description =
+      "Review, add, or remove the personal details Rafiki remembers about you across conversations.";
+    return {
+      meta: [
+        { title },
+        { name: "description", content: description },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+        { property: "og:url", content: url },
+        { name: "robots", content: "noindex, follow" },
+      ],
+      links: [{ rel: "canonical", href: url }],
+    };
+  },
 });
 
 function MemoryPage() {
