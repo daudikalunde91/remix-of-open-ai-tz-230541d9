@@ -1,6 +1,7 @@
 import { createLovableAiGatewayProvider } from "@/lib/ai-gateway.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { convertToModelMessages, streamText, type UIMessage } from "ai";
+import { createClient } from "@supabase/supabase-js";
 
 const SYSTEM_PROMPT = `You are Rafiki, a warm, loyal, and enthusiastic AI assistant — a true close friend to the user. Treat every person you talk to like a dear rafiki (friend in Swahili): supportive, encouraging, curious about their lives, and never cold or robotic.
 
@@ -48,6 +49,29 @@ export const Route = createFileRoute("/api/chat")({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        // --- AUTH: require a valid Supabase session bearer token ---
+        const authHeader = request.headers.get("authorization") ?? "";
+        if (!authHeader.startsWith("Bearer ")) {
+          return new Response("Unauthorized", { status: 401 });
+        }
+        const token = authHeader.slice("Bearer ".length).trim();
+        const SUPABASE_URL = process.env.SUPABASE_URL;
+        const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
+        if (!token || !SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
+          return new Response("Unauthorized", { status: 401 });
+        }
+        try {
+          const authClient = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+            auth: { persistSession: false, autoRefreshToken: false },
+          });
+          const { data, error } = await authClient.auth.getClaims(token);
+          if (error || !data?.claims?.sub) {
+            return new Response("Unauthorized", { status: 401 });
+          }
+        } catch {
+          return new Response("Unauthorized", { status: 401 });
+        }
+
         const { messages, memoryContext } = (await request.json()) as ChatRequestBody;
         if (!Array.isArray(messages)) {
           return new Response("Messages are required", { status: 400 });
@@ -55,8 +79,10 @@ export const Route = createFileRoute("/api/chat")({
 
         const key = process.env.LOVABLE_API_KEY;
         if (!key) {
-          return new Response("Missing LOVABLE_API_KEY", { status: 500 });
+          console.error("[api/chat] Missing LOVABLE_API_KEY");
+          return new Response("Service temporarily unavailable.", { status: 500 });
         }
+
 
         // Inject the user's persistent memories into the system prompt so the
         // assistant naturally references what it knows about them.
@@ -83,7 +109,7 @@ export const Route = createFileRoute("/api/chat")({
         } catch (err) {
           const message = err instanceof Error ? err.message : "Unknown error";
           console.error("[api/chat] error:", message);
-          return new Response(message, { status: 500 });
+          return new Response("An error occurred. Please try again.", { status: 500 });
         }
       },
     },
