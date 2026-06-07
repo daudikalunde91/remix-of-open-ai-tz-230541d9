@@ -305,6 +305,7 @@ function CopyAction({ text }: { text: string }) {
         variant="ghost"
         size="sm"
         onClick={onCopy}
+        aria-label="Copy message text"
         className="h-7 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground"
       >
         {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
