@@ -4,15 +4,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  InputOTP,
-  InputOTPGroup,
-  InputOTPSlot,
-} from "@/components/ui/input-otp";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
-import { ArrowLeft, Eye, EyeOff, Loader2 } from "lucide-react";
+import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -56,11 +51,9 @@ function passwordStrength(pw: string): { score: number; label: string; color: st
   return { score, label: labels[score], color: colors[score] };
 }
 
-type Tab = "signin" | "code" | "signup" | "forgot";
-
 function AuthPage() {
   const navigate = useNavigate();
-  const [tab, setTab] = useState<Tab>("signin");
+  const [tab, setTab] = useState<"signin" | "signup" | "forgot">("signin");
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -83,17 +76,13 @@ function AuthPage() {
           {tab === "forgot" ? (
             <ForgotPasswordForm onBack={() => setTab("signin")} />
           ) : (
-            <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
-              <TabsList className="grid w-full grid-cols-3">
-                <TabsTrigger value="signin">Password</TabsTrigger>
-                <TabsTrigger value="code">Email code</TabsTrigger>
-                <TabsTrigger value="signup">Sign up</TabsTrigger>
+            <Tabs value={tab} onValueChange={(v) => setTab(v as "signin" | "signup")}>
+              <TabsList className="grid w-full grid-cols-2">
+                <TabsTrigger value="signin">Sign in</TabsTrigger>
+                <TabsTrigger value="signup">Create account</TabsTrigger>
               </TabsList>
               <TabsContent value="signin" className="mt-5">
                 <SignInForm onForgot={() => setTab("forgot")} />
-              </TabsContent>
-              <TabsContent value="code" className="mt-5">
-                <OtpSignInForm />
               </TabsContent>
               <TabsContent value="signup" className="mt-5">
                 <SignUpForm onDone={() => setTab("signin")} />
@@ -148,7 +137,7 @@ function GoogleIcon() {
 }
 
 const signInSchema = z.object({
-  identifier: z.string().min(1, "Email is required").max(255),
+  identifier: z.string().min(1, "Email or username is required").max(255),
   password: z.string().min(1, "Password is required").max(128),
 });
 
@@ -169,16 +158,27 @@ function SignInForm({ onForgot }: { onForgot: () => void }) {
     }
     setLoading(true);
     try {
-      const email = identifier.trim();
+      let email = identifier.trim();
       if (!email.includes("@")) {
+        // Look up email by username from profiles
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("id")
+          .eq("username", email)
+          .maybeSingle();
+        if (!profile) {
+          toast.error("No account found with that username.");
+          setLoading(false);
+          return;
+        }
+        // We can't fetch email from auth.users client-side; instruct user
         toast.error("Please sign in with your email address.");
+        setLoading(false);
         return;
       }
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) {
-        if (/email.*not.*confirmed/i.test(error.message)) {
-          toast.error("Please verify your email first. Use the 'Email code' tab.");
-        } else if (/invalid/i.test(error.message)) {
+        if (/invalid/i.test(error.message)) {
           toast.error("Incorrect email or password. Please try again.");
         } else {
           toast.error(error.message);
@@ -191,7 +191,6 @@ function SignInForm({ onForgot }: { onForgot: () => void }) {
         "friend";
       toast.success(`Welcome back, ${name}.`);
       navigate({ to: "/", replace: true });
-      void remember;
     } finally {
       setLoading(false);
     }
@@ -267,138 +266,6 @@ function SignInForm({ onForgot }: { onForgot: () => void }) {
   );
 }
 
-/** Passwordless: send 6-digit code to email, then verify. */
-function OtpSignInForm() {
-  const navigate = useNavigate();
-  const [email, setEmail] = useState("");
-  const [token, setToken] = useState("");
-  const [stage, setStage] = useState<"email" | "code">("email");
-  const [loading, setLoading] = useState(false);
-
-  const sendCode = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!z.string().email().safeParse(email).success) {
-      toast.error("Please enter a valid email.");
-      return;
-    }
-    setLoading(true);
-    try {
-      const { error } = await supabase.auth.signInWithOtp({
-        email: email.trim(),
-        options: { shouldCreateUser: false },
-      });
-      if (error) {
-        toast.error(error.message);
-        return;
-      }
-      toast.success("We sent a 6-digit code to your email.");
-      setStage("code");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const verifyCode = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (token.length !== 6) {
-      toast.error("Enter the 6-digit code.");
-      return;
-    }
-    setLoading(true);
-    try {
-      const { data, error } = await supabase.auth.verifyOtp({
-        email: email.trim(),
-        token,
-        type: "email",
-      });
-      if (error) {
-        toast.error(error.message || "Invalid or expired code.");
-        return;
-      }
-      const name =
-        (data.user?.user_metadata?.full_name as string | undefined) ||
-        data.user?.email ||
-        "friend";
-      toast.success(`Welcome back, ${name}.`);
-      navigate({ to: "/", replace: true });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  if (stage === "code") {
-    return (
-      <form onSubmit={verifyCode} className="space-y-4">
-        <button
-          type="button"
-          onClick={() => {
-            setStage("email");
-            setToken("");
-          }}
-          className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="size-3" /> Use a different email
-        </button>
-        <div>
-          <h2 className="text-lg font-semibold">Enter your code</h2>
-          <p className="text-sm text-muted-foreground">
-            We sent a 6-digit code to <span className="font-medium">{email}</span>.
-          </p>
-        </div>
-        <div className="flex justify-center">
-          <InputOTP maxLength={6} value={token} onChange={setToken}>
-            <InputOTPGroup>
-              {[0, 1, 2, 3, 4, 5].map((i) => (
-                <InputOTPSlot key={i} index={i} className="h-11 w-11 text-base" />
-              ))}
-            </InputOTPGroup>
-          </InputOTP>
-        </div>
-        <Button type="submit" disabled={loading} className="w-full bg-gradient-brand">
-          {loading && <Loader2 className="size-4 animate-spin" />}
-          Verify & sign in
-        </Button>
-        <button
-          type="button"
-          onClick={sendCode}
-          className="block w-full text-center text-xs text-primary hover:underline"
-        >
-          Resend code
-        </button>
-      </form>
-    );
-  }
-
-  return (
-    <form onSubmit={sendCode} className="space-y-4">
-      <GoogleButton />
-      <div className="flex items-center gap-3 text-xs text-muted-foreground">
-        <div className="h-px flex-1 bg-border" />
-        or
-        <div className="h-px flex-1 bg-border" />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="otp-email">Email</Label>
-        <Input
-          id="otp-email"
-          type="email"
-          autoComplete="email"
-          placeholder="you@example.com"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
-        <p className="text-[11px] text-muted-foreground">
-          We'll email you a 6-digit code — no password required.
-        </p>
-      </div>
-      <Button type="submit" disabled={loading} className="w-full bg-gradient-brand">
-        {loading && <Loader2 className="size-4 animate-spin" />}
-        Send code
-      </Button>
-    </form>
-  );
-}
-
 const signUpSchema = z
   .object({
     fullName: z.string().trim().min(2, "Full name is required").max(100),
@@ -418,7 +285,6 @@ const signUpSchema = z
   });
 
 function SignUpForm({ onDone }: { onDone: () => void }) {
-  const navigate = useNavigate();
   const [fullName, setFullName] = useState("");
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
@@ -426,8 +292,6 @@ function SignUpForm({ onDone }: { onDone: () => void }) {
   const [confirm, setConfirm] = useState("");
   const [show, setShow] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [stage, setStage] = useState<"form" | "verify">("form");
-  const [token, setToken] = useState("");
 
   const strength = useMemo(() => passwordStrength(password), [password]);
 
@@ -440,6 +304,7 @@ function SignUpForm({ onDone }: { onDone: () => void }) {
     }
     setLoading(true);
     try {
+      // Check username uniqueness
       const { data: existing } = await supabase
         .from("profiles")
         .select("id")
@@ -450,11 +315,11 @@ function SignUpForm({ onDone }: { onDone: () => void }) {
         return;
       }
 
-      const { error } = await supabase.auth.signUp({
-        email: email.trim(),
+      const { data, error } = await supabase.auth.signUp({
+        email,
         password,
         options: {
-          // No redirect → forces email OTP code flow rather than magic link.
+          emailRedirectTo: window.location.origin,
           data: { full_name: fullName, username: username.toLowerCase() },
         },
       });
@@ -466,39 +331,18 @@ function SignUpForm({ onDone }: { onDone: () => void }) {
         }
         return;
       }
-      toast.success("We sent a 6-digit verification code to your email.");
-      setStage("verify");
-    } finally {
-      setLoading(false);
-    }
-  };
 
-  const verify = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (token.length !== 6) {
-      toast.error("Enter the 6-digit code.");
-      return;
-    }
-    setLoading(true);
-    try {
-      const { data, error } = await supabase.auth.verifyOtp({
-        email: email.trim(),
-        token,
-        type: "signup",
-      });
-      if (error) {
-        toast.error(error.message || "Invalid or expired code.");
-        return;
-      }
+      // Ensure profile is updated with our chosen username/full_name (trigger uses defaults)
       if (data.user) {
         await supabase
           .from("profiles")
           .update({ full_name: fullName, username: username.toLowerCase() })
           .eq("id", data.user.id);
       }
+
       toast.success("Account created successfully.");
       if (data.session) {
-        navigate({ to: "/", replace: true });
+        window.location.replace("/");
       } else {
         onDone();
       }
@@ -506,56 +350,6 @@ function SignUpForm({ onDone }: { onDone: () => void }) {
       setLoading(false);
     }
   };
-
-  const resend = async () => {
-    const { error } = await supabase.auth.resend({
-      type: "signup",
-      email: email.trim(),
-    });
-    if (error) toast.error(error.message);
-    else toast.success("Code resent.");
-  };
-
-  if (stage === "verify") {
-    return (
-      <form onSubmit={verify} className="space-y-4">
-        <button
-          type="button"
-          onClick={() => setStage("form")}
-          className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="size-3" /> Edit details
-        </button>
-        <div>
-          <h2 className="text-lg font-semibold">Verify your email</h2>
-          <p className="text-sm text-muted-foreground">
-            Enter the 6-digit code we sent to{" "}
-            <span className="font-medium">{email}</span>.
-          </p>
-        </div>
-        <div className="flex justify-center">
-          <InputOTP maxLength={6} value={token} onChange={setToken}>
-            <InputOTPGroup>
-              {[0, 1, 2, 3, 4, 5].map((i) => (
-                <InputOTPSlot key={i} index={i} className="h-11 w-11 text-base" />
-              ))}
-            </InputOTPGroup>
-          </InputOTP>
-        </div>
-        <Button type="submit" disabled={loading} className="w-full bg-gradient-brand">
-          {loading && <Loader2 className="size-4 animate-spin" />}
-          Verify & continue
-        </Button>
-        <button
-          type="button"
-          onClick={resend}
-          className="block w-full text-center text-xs text-primary hover:underline"
-        >
-          Resend code
-        </button>
-      </form>
-    );
-  }
 
   return (
     <form onSubmit={submit} className="space-y-4">
@@ -650,7 +444,7 @@ function SignUpForm({ onDone }: { onDone: () => void }) {
 
       <Button type="submit" disabled={loading} className="w-full bg-gradient-brand">
         {loading && <Loader2 className="size-4 animate-spin" />}
-        Continue
+        Create account
       </Button>
 
       <p className="text-center text-xs text-muted-foreground">
@@ -714,7 +508,7 @@ function ForgotPasswordForm({ onBack }: { onBack: () => void }) {
       <button
         type="button"
         onClick={onBack}
-        className="block w-full text-center text-xs text-muted-foreground hover:text-foreground"
+        className="w-full text-center text-xs text-muted-foreground hover:text-foreground"
       >
         Back to sign in
       </button>
