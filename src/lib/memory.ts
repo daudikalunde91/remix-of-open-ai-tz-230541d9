@@ -1,6 +1,5 @@
-// Persistent Memory System — namespaced per Supabase user.
-// Falls back to "anon" prefix before sign-in (the chat is gated, so this
-// is essentially a safety net during auth state transitions).
+// Persistent Memory System — stored in Supabase `memories` table per user,
+// with a local cache for fast synchronous reads from the UI.
 
 import { supabase } from "@/integrations/supabase/client";
 
@@ -11,31 +10,87 @@ export type Memory = {
 };
 
 const UID_KEY_FALLBACK = "rafiki.user.id";
-let currentUid = "anon";
+let currentUid: string = "anon";
+let cache: Memory[] = [];
+let hydrated = false;
 
 function isBrowser() {
   return typeof window !== "undefined";
 }
 
-function memKey(uid: string) {
-  return `rafiki.memories.v1.${uid}`;
+function cacheKey(uid: string) {
+  return `rafiki.memories.cache.v2.${uid}`;
+}
+
+function emit() {
+  if (isBrowser()) {
+    window.dispatchEvent(new CustomEvent("rafiki:memories-updated"));
+  }
+}
+
+function persistCache() {
+  if (!isBrowser()) return;
+  try {
+    window.localStorage.setItem(cacheKey(currentUid), JSON.stringify(cache));
+  } catch {
+    // ignore quota
+  }
+}
+
+function loadCache(uid: string): Memory[] {
+  if (!isBrowser()) return [];
+  try {
+    const raw = window.localStorage.getItem(cacheKey(uid));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as Memory[];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+async function hydrateFromServer() {
+  if (currentUid === "anon") {
+    cache = [];
+    hydrated = true;
+    emit();
+    return;
+  }
+  const { data, error } = await supabase
+    .from("memories")
+    .select("id, content, created_at")
+    .order("created_at", { ascending: false });
+  if (error) {
+    console.warn("[memory] hydrate failed", error.message);
+    return;
+  }
+  cache = (data ?? []).map((r) => ({
+    id: r.id as string,
+    content: r.content as string,
+    createdAt: new Date(r.created_at as string).getTime(),
+  }));
+  hydrated = true;
+  persistCache();
+  emit();
+}
+
+function setUid(uid: string) {
+  if (uid === currentUid) return;
+  currentUid = uid;
+  cache = loadCache(uid); // optimistic cache while server hydrates
+  hydrated = false;
+  emit();
+  void hydrateFromServer();
 }
 
 // Initialize from current session + listen for changes.
 if (isBrowser()) {
-  supabase.auth.getSession().then(({ data }) => {
-    const uid = data.session?.user.id;
-    if (uid && uid !== currentUid) {
-      currentUid = uid;
-      window.dispatchEvent(new CustomEvent("rafiki:memories-updated"));
-    }
+  void supabase.auth.getSession().then(({ data }) => {
+    const uid = data.session?.user.id ?? "anon";
+    setUid(uid);
   });
   supabase.auth.onAuthStateChange((_event, session) => {
-    const uid = session?.user.id ?? "anon";
-    if (uid !== currentUid) {
-      currentUid = uid;
-      window.dispatchEvent(new CustomEvent("rafiki:memories-updated"));
-    }
+    setUid(session?.user.id ?? "anon");
   });
 }
 
@@ -51,54 +106,116 @@ export function getUserId(): string {
 }
 
 export function loadMemories(): Memory[] {
-  if (!isBrowser()) return [];
-  try {
-    const raw = window.localStorage.getItem(memKey(getUserId()));
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as Memory[];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveMemories(list: Memory[]) {
-  if (!isBrowser()) return;
-  window.localStorage.setItem(memKey(getUserId()), JSON.stringify(list));
-  window.dispatchEvent(new CustomEvent("rafiki:memories-updated"));
+  return cache;
 }
 
 function normalize(s: string) {
   return s.trim().toLowerCase().replace(/\s+/g, " ");
 }
 
+function newUuid(): string {
+  if (isBrowser() && typeof crypto !== "undefined" && "randomUUID" in crypto) {
+    return (crypto as Crypto).randomUUID();
+  }
+  // RFC4122-ish fallback
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === "x" ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
+
 export function addMemory(content: string): Memory | null {
   const trimmed = content.trim();
   if (!trimmed || trimmed.length < 3 || trimmed.length > 300) return null;
-  const list = loadMemories();
-  if (list.some((m) => normalize(m.content) === normalize(trimmed))) return null;
-  const mem: Memory = {
-    id: "m_" + Math.random().toString(36).slice(2, 10),
-    content: trimmed,
-    createdAt: Date.now(),
-  };
-  saveMemories([mem, ...list]);
+  if (cache.some((m) => normalize(m.content) === normalize(trimmed))) return null;
+
+  const mem: Memory = { id: newUuid(), content: trimmed, createdAt: Date.now() };
+  cache = [mem, ...cache];
+  persistCache();
+  emit();
+
+  if (currentUid !== "anon") {
+    void supabase
+      .from("memories")
+      .insert({ id: mem.id, user_id: currentUid, content: trimmed })
+      .then(({ error }) => {
+        if (error) {
+          console.warn("[memory] insert failed", error.message);
+          // rollback
+          cache = cache.filter((m) => m.id !== mem.id);
+          persistCache();
+          emit();
+        }
+      });
+  }
   return mem;
 }
 
 export function deleteMemory(id: string) {
-  saveMemories(loadMemories().filter((m) => m.id !== id));
+  const prev = cache;
+  cache = cache.filter((m) => m.id !== id);
+  persistCache();
+  emit();
+  if (currentUid !== "anon") {
+    void supabase
+      .from("memories")
+      .delete()
+      .eq("id", id)
+      .then(({ error }) => {
+        if (error) {
+          console.warn("[memory] delete failed", error.message);
+          cache = prev;
+          persistCache();
+          emit();
+        }
+      });
+  }
 }
 
 export function clearMemories() {
-  saveMemories([]);
+  const prev = cache;
+  cache = [];
+  persistCache();
+  emit();
+  if (currentUid !== "anon") {
+    void supabase
+      .from("memories")
+      .delete()
+      .eq("user_id", currentUid)
+      .then(({ error }) => {
+        if (error) {
+          console.warn("[memory] clear failed", error.message);
+          cache = prev;
+          persistCache();
+          emit();
+        }
+      });
+  }
 }
 
 export function updateMemory(id: string, content: string) {
-  const list = loadMemories().map((m) =>
-    m.id === id ? { ...m, content: content.trim() } : m,
-  );
-  saveMemories(list);
+  const trimmed = content.trim();
+  cache = cache.map((m) => (m.id === id ? { ...m, content: trimmed } : m));
+  persistCache();
+  emit();
+  if (currentUid !== "anon") {
+    void supabase
+      .from("memories")
+      .update({ content: trimmed })
+      .eq("id", id)
+      .then(({ error }) => {
+        if (error) console.warn("[memory] update failed", error.message);
+      });
+  }
+}
+
+export async function refreshMemories(): Promise<void> {
+  await hydrateFromServer();
+}
+
+export function isHydrated(): boolean {
+  return hydrated;
 }
 
 // ---- Auto-detection ----------------------------------------------------
@@ -167,7 +284,6 @@ export function parseMemoryCommand(text: string): MemoryCommand | null {
 }
 
 export function buildMemoryContext(): string {
-  const list = loadMemories();
-  if (list.length === 0) return "";
-  return list.map((m) => `- ${m.content}`).join("\n");
+  if (cache.length === 0) return "";
+  return cache.map((m) => `- ${m.content}`).join("\n");
 }
