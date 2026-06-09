@@ -4,23 +4,15 @@ import {
   ConversationContent,
   ConversationScrollButton,
 } from "@/components/ai-elements/conversation";
-import {
-  Message,
-  MessageContent,
-  MessageResponse,
-} from "@/components/ai-elements/message";
-import {
-  PromptInput,
-  PromptInputButton,
-  PromptInputFooter,
-  PromptInputHeader,
-  PromptInputSubmit,
-  PromptInputTextarea,
-  PromptInputTools,
-  usePromptInputAttachments,
-} from "@/components/ai-elements/prompt-input";
+import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { deriveTitle, getThread, upsertThread } from "@/lib/chat-storage";
 import {
   addMemory,
@@ -31,34 +23,65 @@ import {
   loadMemories,
   parseMemoryCommand,
 } from "@/lib/memory";
-import { useSpeechRecognition } from "@/hooks/use-speech";
+import { useSpeechRecognition, speak, cancelSpeech, isSpeechSynthesisSupported } from "@/hooks/use-speech";
+import { supabase } from "@/integrations/supabase/client";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type FileUIPart, type UIMessage } from "ai";
-import { Check, Copy, Mic, MicOff, Paperclip, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import {
+  Camera,
+  Check,
+  Copy,
+  Download,
+  FileText,
+  Image as ImageIcon,
+  ImagePlus,
+  Mic,
+  MicOff,
+  MoreHorizontal,
+  Plus,
+  RefreshCw,
+  Send,
+  Square,
+  ThumbsDown,
+  ThumbsUp,
+  Volume2,
+  VolumeX,
+  X,
+} from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
-const SUGGESTIONS = [
-  "Nielezee kwa kina kuhusu akili bandia (AI).",
-  "Help me draft a heartfelt birthday message for my best friend.",
-  "Explain the difference between supervised and unsupervised learning.",
-  "Nipe ushauri wa namna ya kujenga tabia ya kusoma kila siku.",
-];
-
 export function ChatWindow({ threadId }: { threadId: string }) {
-  const initialMessages = useMemo<UIMessage[]>(() => {
-    return getThread(threadId)?.messages ?? [];
-  }, [threadId]);
+  const initialMessages = useMemo<UIMessage[]>(() => getThread(threadId)?.messages ?? [], [threadId]);
+  const [voiceMode, setVoiceMode] = useState(false);
+  const [profile, setProfile] = useState<{ full_name: string | null; username: string | null } | null>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const galleryInputRef = useRef<HTMLInputElement>(null);
+  const filesInputRef = useRef<HTMLInputElement>(null);
+  const [pendingFiles, setPendingFiles] = useState<File[]>([]);
+  const [input, setInput] = useState("");
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const lastSpokenRef = useRef<string>("");
 
-  // Pass current memory snapshot with every request so server can inject it
-  // into the system prompt. Resolved at send time => always fresh.
+  useEffect(() => {
+    (async () => {
+      const { data } = await supabase.auth.getUser();
+      if (!data.user) return;
+      const { data: p } = await supabase
+        .from("profiles")
+        .select("full_name, username")
+        .eq("id", data.user.id)
+        .maybeSingle();
+      setProfile(p ?? null);
+    })();
+  }, []);
+
   const transport = useMemo(
     () =>
       new DefaultChatTransport({
         api: "/api/chat",
         body: () => ({ memoryContext: buildMemoryContext() }),
         headers: async (): Promise<Record<string, string>> => {
-          const { supabase } = await import("@/integrations/supabase/client");
           const { data } = await supabase.auth.getSession();
           const token = data.session?.access_token;
           return token ? { Authorization: `Bearer ${token}` } : {};
@@ -67,110 +90,136 @@ export function ChatWindow({ threadId }: { threadId: string }) {
     [],
   );
 
-  const { messages, sendMessage, setMessages, status, error, stop } = useChat({
+  const { messages, sendMessage, setMessages, status, error, stop, regenerate } = useChat({
     id: threadId,
     messages: initialMessages,
     transport,
     onError: (err) => {
       console.error("[chat:error]", err);
-      if (typeof navigator !== "undefined" && !navigator.onLine) {
-        toast.error("Please check your internet connection and try again.");
-      } else if (/timeout|timed out/i.test(err.message)) {
-        toast.error("The request took too long to complete. Please try again.");
-      } else if (/network|fetch/i.test(err.message)) {
-        toast.error("Your network appears to be slow. Please wait or try again.");
-      } else {
-        toast.error(err.message || "Something went wrong. Please try again later.");
-      }
+      toast.error(err.message || "Something went wrong. Please try again.");
     },
     onFinish: ({ message }) => {
-      // Auto-extract memories from the user's last message after a successful reply.
       const lastUser = [...messages, message].reverse().find((m) => m.role === "user");
-      if (!lastUser) return;
-      const text = lastUser.parts
-        .map((p) => (p.type === "text" ? p.text : ""))
-        .join(" ");
-      const facts = extractMemories(text);
-      let saved = 0;
-      for (const f of facts) {
-        if (addMemory(f)) saved++;
+      if (lastUser) {
+        const text = lastUser.parts.map((p) => (p.type === "text" ? p.text : "")).join(" ");
+        const facts = extractMemories(text);
+        let saved = 0;
+        for (const f of facts) if (addMemory(f)) saved++;
+        if (saved > 0) toast.success("I've remembered that for future conversations.");
       }
-      if (saved > 0) toast.success("I've remembered that for future conversations.");
+      // Auto-speak assistant reply when voice mode is on
+      if (voiceMode && message.role === "assistant") {
+        const text = message.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
+        if (text && text !== lastSpokenRef.current) {
+          lastSpokenRef.current = text;
+          speak(text);
+        }
+      }
     },
   });
 
-  // Persist on every message change
   useEffect(() => {
     if (messages.length === 0) return;
-    upsertThread({
-      id: threadId,
-      title: deriveTitle(messages),
-      updatedAt: Date.now(),
-      messages,
-    });
+    upsertThread({ id: threadId, title: deriveTitle(messages), updatedAt: Date.now(), messages });
   }, [messages, threadId]);
 
   const isLoading = status === "submitted" || status === "streaming";
   const showEmpty = messages.length === 0;
 
-  /** Append a local assistant message (used for memory commands — no API call). */
   const pushLocalAssistant = (text: string) => {
-    const m: UIMessage = {
-      id: "local_" + Math.random().toString(36).slice(2, 10),
-      role: "assistant",
-      parts: [{ type: "text", text }],
-    };
+    const m: UIMessage = { id: "local_" + Math.random().toString(36).slice(2, 10), role: "assistant", parts: [{ type: "text", text }] };
     setMessages((prev) => [...prev, m]);
   };
   const pushLocalUser = (text: string) => {
-    const m: UIMessage = {
-      id: "local_" + Math.random().toString(36).slice(2, 10),
-      role: "user",
-      parts: [{ type: "text", text }],
-    };
+    const m: UIMessage = { id: "local_" + Math.random().toString(36).slice(2, 10), role: "user", parts: [{ type: "text", text }] };
     setMessages((prev) => [...prev, m]);
   };
 
-  /** Handle in-app memory commands locally, returning true if handled. */
   const handleMemoryCommand = (text: string): boolean => {
     const cmd = parseMemoryCommand(text);
     if (!cmd) return false;
     pushLocalUser(text);
     if (cmd.kind === "show") {
       const list = loadMemories();
-      if (list.length === 0) {
-        pushLocalAssistant("I don't have any saved memories about you yet. Tell me anything you'd like me to remember!");
-      } else {
-        pushLocalAssistant(
-          "Here's what I remember about you:\n\n" +
-            list.map((m, i) => `${i + 1}. ${m.content}`).join("\n"),
-        );
-      }
+      pushLocalAssistant(list.length === 0
+        ? "I don't have any saved memories about you yet. Tell me anything you'd like me to remember! 💛"
+        : "Here's what I remember about you:\n\n" + list.map((m, i) => `${i + 1}. ${m.content}`).join("\n"));
       return true;
     }
-    if (cmd.kind === "clear") {
-      clearMemories();
-      pushLocalAssistant("Memory removed. I've cleared everything I knew about you.");
-      return true;
-    }
+    if (cmd.kind === "clear") { clearMemories(); pushLocalAssistant("Memory cleared. ✨"); return true; }
     if (cmd.kind === "forget") {
-      const q = cmd.query.toLowerCase();
       const list = loadMemories();
-      const match = list.find((m) => m.content.toLowerCase().includes(q));
-      if (match) {
-        deleteMemory(match.id);
-        pushLocalAssistant(`Memory removed: "${match.content}"`);
-      } else {
-        pushLocalAssistant(`I couldn't find a memory matching "${cmd.query}".`);
-      }
+      const match = list.find((m) => m.content.toLowerCase().includes(cmd.query.toLowerCase()));
+      if (match) { deleteMemory(match.id); pushLocalAssistant(`Memory removed: "${match.content}"`); }
+      else pushLocalAssistant(`I couldn't find a memory matching "${cmd.query}".`);
       return true;
     }
-    if (cmd.kind === "update") {
-      addMemory(cmd.query);
-      pushLocalAssistant("Memory updated successfully.");
-      return true;
-    }
+    if (cmd.kind === "update") { addMemory(cmd.query); pushLocalAssistant("Memory updated. ✅"); return true; }
     return false;
+  };
+
+  const submit = async () => {
+    const text = input.trim();
+    if ((!text && pendingFiles.length === 0) || isLoading) return;
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      toast.error("Please check your internet connection.");
+      return;
+    }
+    if (text && pendingFiles.length === 0 && handleMemoryCommand(text)) {
+      setInput("");
+      return;
+    }
+    const files = pendingFiles;
+    setInput("");
+    setPendingFiles([]);
+    // Convert files to FileList-compatible (DataTransfer)
+    const dt = new DataTransfer();
+    files.forEach((f) => dt.items.add(f));
+    await sendMessage({
+      text: text || "Please read the attached file(s) and tell me what's in them.",
+      files: dt.files,
+    });
+  };
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const fs = e.target.files;
+    if (!fs) return;
+    const arr = Array.from(fs).slice(0, 4);
+    setPendingFiles((prev) => [...prev, ...arr].slice(0, 4));
+    e.target.value = "";
+  };
+
+  const generateImage = async () => {
+    const prompt = window.prompt("Describe the image you want to create:");
+    if (!prompt || !prompt.trim()) return;
+    pushLocalUser(`🎨 Create image: ${prompt}`);
+    toast.loading("Creating your image…", { id: "imggen" });
+    try {
+      const { data: sess } = await supabase.auth.getSession();
+      const res = await fetch("/api/generate-image", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${sess.session?.access_token ?? ""}`,
+        },
+        body: JSON.stringify({ prompt }),
+      });
+      if (!res.ok) throw new Error(await res.text());
+      const { image } = await res.json();
+      const m: UIMessage = {
+        id: "img_" + Math.random().toString(36).slice(2, 10),
+        role: "assistant",
+        parts: [
+          { type: "text", text: `Here's your image ✨` },
+          { type: "file", mediaType: "image/png", url: image } as FileUIPart,
+        ],
+      };
+      setMessages((prev) => [...prev, m]);
+      toast.success("Image ready!", { id: "imggen" });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed";
+      toast.error(`Image generation failed: ${msg}`, { id: "imggen" });
+    }
   };
 
   return (
@@ -178,16 +227,15 @@ export function ChatWindow({ threadId }: { threadId: string }) {
       <Conversation className="flex-1">
         <ConversationContent className="mx-auto w-full max-w-3xl px-4 py-6">
           {showEmpty ? (
-            <EmptyState onPick={(text) => sendMessage({ text })} />
+            <EmptyState
+              displayName={profile?.full_name || profile?.username || null}
+              onPick={(text) => sendMessage({ text })}
+            />
           ) : (
             <div className="flex flex-col gap-6">
               {messages.map((m) => {
-                const text = m.parts
-                  .map((p) => (p.type === "text" ? p.text : ""))
-                  .join("");
-                const files = m.parts.filter(
-                  (p): p is FileUIPart => p.type === "file",
-                );
+                const text = m.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
+                const files = m.parts.filter((p): p is FileUIPart => p.type === "file");
                 return (
                   <Message key={m.id} from={m.role}>
                     {m.role === "assistant" ? (
@@ -198,7 +246,13 @@ export function ChatWindow({ threadId }: { threadId: string }) {
                             {files.length > 0 && <AttachmentList files={files} />}
                             <MessageResponse>{text}</MessageResponse>
                           </MessageContent>
-                          {text && <CopyAction text={text} />}
+                          {text && (
+                            <AssistantActions
+                              text={text}
+                              files={files}
+                              onRegenerate={() => regenerate()}
+                            />
+                          )}
                         </div>
                       </div>
                     ) : (
@@ -218,11 +272,7 @@ export function ChatWindow({ threadId }: { threadId: string }) {
                   </div>
                 </Message>
               )}
-              {error && (
-                <p className="text-sm text-destructive">
-                  {error.message || "Something went wrong."}
-                </p>
-              )}
+              {error && <p className="text-sm text-destructive">{error.message || "Something went wrong."}</p>}
             </div>
           )}
         </ConversationContent>
@@ -231,52 +281,98 @@ export function ChatWindow({ threadId }: { threadId: string }) {
 
       <div className="border-t border-border bg-background/80 backdrop-blur">
         <div className="mx-auto w-full max-w-3xl px-4 py-4">
-          <PromptInput
-            accept="image/*,application/pdf,text/*,.md,.csv,.json,.doc,.docx,.txt"
-            multiple
-            maxFiles={4}
-            maxFileSize={8 * 1024 * 1024}
-            onError={(e) => toast.error(e.message)}
-            className="rounded-2xl border border-border bg-card shadow-sm"
-            onSubmit={async (message) => {
-              const text = message.text.trim();
-              const files = message.files ?? [];
-              if ((!text && files.length === 0) || isLoading) return;
+          {pendingFiles.length > 0 && (
+            <div className="mb-2 flex flex-wrap gap-2">
+              {pendingFiles.map((f, i) => (
+                <div key={i} className="group relative flex items-center gap-2 rounded-lg border border-border bg-card px-2 py-1 text-xs">
+                  {f.type.startsWith("image/") ? <ImageIcon className="size-3.5" /> : <FileText className="size-3.5" />}
+                  <span className="max-w-[140px] truncate">{f.name}</span>
+                  <button type="button" onClick={() => setPendingFiles((p) => p.filter((_, j) => j !== i))} aria-label="Remove">
+                    <X className="size-3" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
 
-              if (typeof navigator !== "undefined" && !navigator.onLine) {
-                toast.error("Please check your internet connection and try again.");
-                return;
-              }
-
-              // Intercept memory commands locally — no API call needed.
-              if (text && files.length === 0 && handleMemoryCommand(text)) {
-                return;
-              }
-
-              await sendMessage({
-                text: text || "Please read the attached file(s) and tell me what's in them.",
-                files,
-              });
-            }}
+          <form
+            onSubmit={(e) => { e.preventDefault(); submit(); }}
+            className="flex items-center gap-2 rounded-full border border-border bg-card px-2 py-1.5 shadow-sm focus-within:border-primary/40 focus-within:shadow-glow"
           >
-            <AttachmentsPreview />
-            <PromptInputTextarea
+            {/* Left: + menu */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" size="icon" variant="ghost" className="size-9 shrink-0 rounded-full" aria-label="Add">
+                  <Plus className="size-5" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-56 bg-zinc-900 text-zinc-100 border-zinc-800">
+                <DropdownMenuItem onClick={() => galleryInputRef.current?.click()} className="cursor-pointer focus:bg-zinc-800">
+                  <ImageIcon className="mr-2 size-4" /> Gallery
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => cameraInputRef.current?.click()} className="cursor-pointer focus:bg-zinc-800">
+                  <Camera className="mr-2 size-4" /> Camera
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => filesInputRef.current?.click()} className="cursor-pointer focus:bg-zinc-800">
+                  <FileText className="mr-2 size-4" /> Files
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={generateImage} className="cursor-pointer focus:bg-zinc-800">
+                  <ImagePlus className="mr-2 size-4" /> Create image
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+
+            <input ref={galleryInputRef} type="file" accept="image/*" multiple hidden onChange={handleFileSelect} />
+            <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" hidden onChange={handleFileSelect} />
+            <input ref={filesInputRef} type="file" accept="image/*,application/pdf,text/*,.md,.csv,.json,.doc,.docx,.txt" multiple hidden onChange={handleFileSelect} />
+
+            <textarea
+              ref={textareaRef}
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  submit();
+                }
+              }}
+              rows={1}
               placeholder="Ask Rafiki anything — in any language…"
+              className="flex-1 resize-none bg-transparent px-2 py-2 text-sm outline-none placeholder:text-muted-foreground"
+              style={{ maxHeight: "120px" }}
               autoFocus
             />
-            <PromptInputFooter className="justify-between">
-              <PromptInputTools>
-                <AttachButton />
-                <MicButton />
-              </PromptInputTools>
-              <PromptInputSubmit
-                status={status}
-                disabled={isLoading}
-                onStop={stop}
-                className="bg-gradient-brand text-primary-foreground"
-              />
-            </PromptInputFooter>
-          </PromptInput>
+
+            {/* Right: voice toggle, mic, send */}
+            {isSpeechSynthesisSupported() && (
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                className="size-9 shrink-0 rounded-full"
+                aria-label={voiceMode ? "Disable voice replies" : "Enable voice replies"}
+                onClick={() => {
+                  if (voiceMode) { cancelSpeech(); setVoiceMode(false); toast("Voice replies off"); }
+                  else { setVoiceMode(true); toast("Voice replies on 🔊"); }
+                }}
+              >
+                {voiceMode ? <Volume2 className="size-5 text-primary" /> : <VolumeX className="size-5" />}
+              </Button>
+            )}
+            <MicInline
+              onText={(t) => setInput((prev) => (prev ? prev.trimEnd() + " " + t : t))}
+            />
+            {isLoading ? (
+              <Button type="button" size="icon" className="size-9 shrink-0 rounded-full bg-gradient-brand text-primary-foreground" onClick={stop} aria-label="Stop">
+                <Square className="size-4" />
+              </Button>
+            ) : (
+              <Button type="submit" size="icon" className="size-9 shrink-0 rounded-full bg-gradient-brand text-primary-foreground" aria-label="Send">
+                <Send className="size-4" />
+              </Button>
+            )}
+          </form>
+
           <p className="mt-2 text-center text-[11px] text-muted-foreground">
             Rafiki can make mistakes. Be kind, double-check important info.
           </p>
@@ -286,31 +382,121 @@ export function ChatWindow({ threadId }: { threadId: string }) {
   );
 }
 
-function CopyAction({ text }: { text: string }) {
+function MicInline({ onText }: { onText: (t: string) => void }) {
+  const { listening, interim, start, stop, supported } = useSpeechRecognition({ onFinal: onText });
+  if (!supported) return null;
+  return (
+    <Button
+      type="button"
+      size="icon"
+      variant="ghost"
+      className={`size-9 shrink-0 rounded-full ${listening ? "text-destructive animate-pulse" : ""}`}
+      onClick={() => (listening ? stop() : start())}
+      aria-label={listening ? `Listening… ${interim}` : "Voice input"}
+      title={listening ? "Listening… tap to stop" : "Tap to speak"}
+    >
+      {listening ? <MicOff className="size-5" /> : <Mic className="size-5" />}
+    </Button>
+  );
+}
+
+function AssistantActions({
+  text,
+  files,
+  onRegenerate,
+}: {
+  text: string;
+  files: FileUIPart[];
+  onRegenerate: () => void;
+}) {
   const [copied, setCopied] = useState(false);
+  const [reaction, setReaction] = useState<"like" | "dislike" | null>(null);
+
   const onCopy = async () => {
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
-      toast.success("Content copied successfully.");
+      toast.success("Copied to clipboard");
       setTimeout(() => setCopied(false), 1600);
     } catch {
-      toast.error("Couldn't copy to clipboard.");
+      // Fallback
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); toast.success("Copied to clipboard"); }
+      catch { toast.error("Couldn't copy"); }
+      document.body.removeChild(ta);
     }
   };
+
+  const onExport = () => {
+    try {
+      // If there's an image attachment, download that; otherwise download .md
+      const img = files.find((f) => f.mediaType?.startsWith("image/"));
+      if (img) {
+        const a = document.createElement("a");
+        a.href = img.url;
+        a.download = `rafiki-${Date.now()}.png`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        toast.success("Image downloaded");
+        return;
+      }
+      const blob = new Blob([text], { type: "text/markdown;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `rafiki-${Date.now()}.md`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast.success("Downloaded");
+    } catch {
+      toast.error("Couldn't download");
+    }
+  };
+
+  const btn = "h-7 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground";
+
   return (
-    <div className="mt-1 flex">
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        onClick={onCopy}
-        aria-label="Copy message text"
-        className="h-7 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground"
-      >
+    <div className="mt-1.5 flex flex-wrap items-center gap-0.5">
+      <Button type="button" variant="ghost" size="sm" onClick={onCopy} aria-label="Copy" className={btn}>
         {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
         {copied ? "Copied" : "Copy"}
       </Button>
+      <Button type="button" variant="ghost" size="sm" onClick={() => { setReaction("like"); toast.success("Thanks for the feedback! 💛"); }} aria-label="Like" className={`${btn} ${reaction === "like" ? "text-primary" : ""}`}>
+        <ThumbsUp className="size-3.5" />
+      </Button>
+      <Button type="button" variant="ghost" size="sm" onClick={() => { setReaction("dislike"); toast("Got it — I'll try to do better."); }} aria-label="Dislike" className={`${btn} ${reaction === "dislike" ? "text-destructive" : ""}`}>
+        <ThumbsDown className="size-3.5" />
+      </Button>
+      <Button type="button" variant="ghost" size="sm" onClick={onExport} aria-label="Export" className={btn}>
+        <Download className="size-3.5" /> Export
+      </Button>
+      <Button type="button" variant="ghost" size="sm" onClick={onRegenerate} aria-label="Regenerate" className={btn}>
+        <RefreshCw className="size-3.5" /> Regenerate
+      </Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button type="button" variant="ghost" size="sm" aria-label="More" className={btn}>
+            <MoreHorizontal className="size-3.5" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="w-44">
+          <DropdownMenuItem onClick={() => speak(text)}>
+            <Volume2 className="mr-2 size-4" /> Read aloud
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => { cancelSpeech(); }}>
+            <VolumeX className="mr-2 size-4" /> Stop speaking
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={onExport}>
+            <Download className="mr-2 size-4" /> Download as .md
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   );
 }
@@ -320,113 +506,43 @@ function AttachmentList({ files }: { files: FileUIPart[] }) {
     <div className="not-prose mb-2 flex flex-wrap gap-2">
       {files.map((f, i) =>
         f.mediaType?.startsWith("image/") ? (
-          <img
-            key={i}
-            src={f.url}
-            alt={f.filename ?? "attachment"}
-            className="max-h-56 rounded-lg border border-border object-cover"
-          />
+          <img key={i} src={f.url} alt={f.filename ?? "attachment"} className="max-h-72 rounded-lg border border-border object-cover" />
         ) : (
-          <div
-            key={i}
-            className="rounded-md border border-border bg-muted/40 px-2 py-1 text-xs"
-          >
-            {f.filename ?? "file"}
-          </div>
+          <div key={i} className="rounded-md border border-border bg-muted/40 px-2 py-1 text-xs">{f.filename ?? "file"}</div>
         ),
       )}
     </div>
   );
 }
 
-function AttachmentsPreview() {
-  const a = usePromptInputAttachments();
-  if (a.files.length === 0) return null;
-  return (
-    <PromptInputHeader>
-      {a.files.map((f) => (
-        <div
-          key={f.id}
-          className="group relative overflow-hidden rounded-md border border-border"
-        >
-          {f.mediaType?.startsWith("image/") ? (
-            <img src={f.url} alt={f.filename} className="h-16 w-16 object-cover" />
-          ) : (
-            <div className="flex h-16 w-24 items-center justify-center px-2 text-xs">
-              {f.filename}
-            </div>
-          )}
-          <button
-            type="button"
-            onClick={() => a.remove(f.id)}
-            aria-label="Remove attachment"
-            className="absolute right-0.5 top-0.5 rounded-full bg-background/80 p-0.5 opacity-0 transition group-hover:opacity-100"
-          >
-            <X className="size-3" />
-          </button>
-        </div>
-      ))}
-    </PromptInputHeader>
-  );
+function greetingForTime(name: string | null): { greeting: string; emoji: string } {
+  const h = new Date().getHours();
+  const who = name ? `, ${name}` : "";
+  if (h < 5) return { greeting: `Still up${who}?`, emoji: "🌙" };
+  if (h < 12) return { greeting: `Good morning${who}`, emoji: "🌅" };
+  if (h < 17) return { greeting: `Good afternoon${who}`, emoji: "☀️" };
+  if (h < 21) return { greeting: `Good evening${who}`, emoji: "🌇" };
+  return { greeting: `Good evening${who}`, emoji: "🌙" };
 }
 
-function AttachButton() {
-  const a = usePromptInputAttachments();
-  return (
-    <PromptInputButton
-      tooltip="Attach image or document"
-      onClick={() => a.openFileDialog()}
-      aria-label="Attach image or document"
-    >
-      <Paperclip className="size-4" />
-    </PromptInputButton>
-  );
-}
+const SUGGESTIONS = [
+  "Nielezee kwa kina kuhusu akili bandia (AI).",
+  "Help me draft a heartfelt birthday message for my best friend.",
+  "Explain the difference between supervised and unsupervised learning.",
+  "Nipe ushauri wa namna ya kujenga tabia ya kusoma kila siku.",
+];
 
-function MicButton() {
-  const { listening, interim, start, stop, supported } = useSpeechRecognition({
-    onFinal: (text) => {
-      const ta = document.querySelector<HTMLTextAreaElement>(
-        'textarea[name="message"]',
-      );
-      if (!ta) return;
-      const current = ta.value;
-      const next = current ? `${current.trimEnd()} ${text}` : text;
-      const setter = Object.getOwnPropertyDescriptor(
-        window.HTMLTextAreaElement.prototype,
-        "value",
-      )?.set;
-      setter?.call(ta, next);
-      ta.dispatchEvent(new Event("input", { bubbles: true }));
-      ta.focus();
-    },
-  });
-
-  if (!supported) return null;
-
-  return (
-    <PromptInputButton
-      tooltip={listening ? `Listening… ${interim}` : "Voice input"}
-      onClick={() => (listening ? stop() : start())}
-      aria-label={listening ? "Stop voice input" : "Start voice input"}
-      className={listening ? "text-destructive" : ""}
-    >
-      {listening ? <MicOff className="size-4" /> : <Mic className="size-4" />}
-    </PromptInputButton>
-  );
-}
-
-function EmptyState({ onPick }: { onPick: (text: string) => void }) {
+function EmptyState({ onPick, displayName }: { onPick: (text: string) => void; displayName: string | null }) {
+  const { greeting, emoji } = greetingForTime(displayName);
   return (
     <div className="flex flex-col items-center justify-center gap-6 py-10 text-center">
       <Logo size={72} className="shadow-glow" />
       <div className="space-y-2">
         <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-          Rafiki AI — <span className="text-gradient-brand">Your warm AI friend</span>
+          {greeting} <span className="text-gradient-brand">{emoji}</span>
         </h1>
         <p className="mx-auto max-w-md text-sm text-muted-foreground">
-          I'm Rafiki — your warm, deeply-thinking AI friend. Ask me anything in any language,
-          attach an image, or tap the mic to talk.
+          I'm Rafiki — your warm AI friend. Ask me anything, attach an image, generate one, or tap the mic to talk. 💛
         </p>
       </div>
       <div className="mt-2 grid w-full max-w-2xl gap-2 sm:grid-cols-2">
