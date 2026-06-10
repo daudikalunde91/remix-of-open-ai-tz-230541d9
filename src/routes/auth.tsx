@@ -340,7 +340,7 @@ function VerifyOtpForm({ email, onBack }: { email: string; onBack: () => void })
       const { data, error } = await supabase.auth.verifyOtp({
         email,
         token: code,
-        type: "email",
+        type: "signup",
       });
       if (error) {
         toast.error(error.message || "Invalid or expired code.");
