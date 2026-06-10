@@ -4,7 +4,7 @@ import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/reset-password")({
@@ -34,6 +34,53 @@ function ResetPasswordPage() {
   const [confirm, setConfirm] = useState("");
   const [show, setShow] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [checkingLink, setCheckingLink] = useState(true);
+  const [linkError, setLinkError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function prepareRecoverySession() {
+      try {
+        const query = new URLSearchParams(window.location.search);
+        const hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+        const code = query.get("code");
+        const accessToken = hash.get("access_token");
+        const refreshToken = hash.get("refresh_token");
+
+        if (accessToken && refreshToken) {
+          const { error } = await supabase.auth.setSession({
+            access_token: accessToken,
+            refresh_token: refreshToken,
+          });
+          if (error) throw error;
+        } else if (code) {
+          const { error } = await supabase.auth.exchangeCodeForSession(code);
+          if (error) throw error;
+        }
+
+        const { data } = await supabase.auth.getSession();
+        if (!data.session && !cancelled) {
+          setLinkError("Open the newest password reset email link, then set your new password here.");
+          return;
+        }
+
+        if (!cancelled && (code || accessToken)) {
+          window.history.replaceState(null, document.title, "/reset-password");
+        }
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "This reset link is invalid or expired.";
+        if (!cancelled) setLinkError(message);
+      } finally {
+        if (!cancelled) setCheckingLink(false);
+      }
+    }
+
+    prepareRecoverySession();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -64,7 +111,9 @@ function ResetPasswordPage() {
       <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-sm">
         <h1 className="text-xl font-semibold">Set a new password</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Choose a strong password (minimum 8 characters).
+          {checkingLink
+            ? "Checking your reset link…"
+            : linkError || "Choose a strong password (minimum 8 characters)."}
         </p>
         <form onSubmit={submit} className="mt-5 space-y-4">
           <div className="space-y-2">
@@ -98,7 +147,7 @@ function ResetPasswordPage() {
               autoComplete="new-password"
             />
           </div>
-          <Button type="submit" disabled={loading} className="w-full bg-gradient-brand">
+          <Button type="submit" disabled={loading || checkingLink || Boolean(linkError)} className="w-full bg-gradient-brand">
             {loading && <Loader2 className="size-4 animate-spin" />}
             Update password
           </Button>
