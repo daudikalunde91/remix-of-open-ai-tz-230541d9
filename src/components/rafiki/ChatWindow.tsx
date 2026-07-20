@@ -37,6 +37,7 @@ import {
   ImagePlus,
   Mic,
   MicOff,
+  MonitorUp,
   MoreHorizontal,
   Plus,
   RefreshCw,
