@@ -223,6 +223,42 @@ export function ChatWindow({ threadId }: { threadId: string }) {
     }
   };
 
+  const shareScreen = async () => {
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getDisplayMedia) {
+      toast.error("Screen sharing isn't supported on this device or browser.");
+      return;
+    }
+    let stream: MediaStream | null = null;
+    try {
+      stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+      const video = document.createElement("video");
+      video.srcObject = stream;
+      video.muted = true;
+      await video.play();
+      // Give the frame a moment to arrive
+      await new Promise((r) => setTimeout(r, 250));
+      const w = video.videoWidth || 1280;
+      const h = video.videoHeight || 720;
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("Canvas not available");
+      ctx.drawImage(video, 0, 0, w, h);
+      const blob: Blob = await new Promise((resolve, reject) =>
+        canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Capture failed"))), "image/png"),
+      );
+      const file = new File([blob], `screen-${Date.now()}.png`, { type: "image/png" });
+      setPendingFiles((prev) => [...prev, file].slice(0, 4));
+      toast.success("Screen captured — add a question and send.");
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed";
+      if (!/dismissed|denied|aborted/i.test(msg)) toast.error(`Screen share failed: ${msg}`);
+    } finally {
+      stream?.getTracks().forEach((t) => t.stop());
+    }
+  };
+
   return (
     <div className="flex h-full min-h-0 flex-col">
       <Conversation className="flex-1">
