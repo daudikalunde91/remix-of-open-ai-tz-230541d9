@@ -353,6 +353,9 @@ export function ChatWindow({ threadId }: { threadId: string }) {
                 <DropdownMenuItem onClick={() => filesInputRef.current?.click()} className="cursor-pointer focus:bg-zinc-800">
                   <FileText className="mr-2 size-4" /> Files
                 </DropdownMenuItem>
+                <DropdownMenuItem onClick={shareScreen} className="cursor-pointer focus:bg-zinc-800">
+                  <MonitorUp className="mr-2 size-4" /> Share screen
+                </DropdownMenuItem>
                 <DropdownMenuItem onClick={generateImage} className="cursor-pointer focus:bg-zinc-800">
                   <ImagePlus className="mr-2 size-4" /> Create image
                 </DropdownMenuItem>
