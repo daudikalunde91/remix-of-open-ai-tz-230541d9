@@ -452,23 +452,12 @@ function AssistantActions({
   const [copied, setCopied] = useState(false);
   const [reaction, setReaction] = useState<"like" | "dislike" | null>(null);
 
-  const containerRef = useRef<HTMLDivElement>(null);
-
   const onCopy = async () => {
-    // Prefer the user's current selection if it's inside this message
+    // If the user has highlighted any text on the page, copy only that.
     let toCopy = text;
     try {
-      const sel = window.getSelection?.();
-      const selText = sel?.toString() ?? "";
-      if (
-        selText.trim().length > 0 &&
-        containerRef.current &&
-        sel &&
-        sel.rangeCount > 0 &&
-        containerRef.current.contains(sel.getRangeAt(0).commonAncestorContainer)
-      ) {
-        toCopy = selText;
-      }
+      const selText = window.getSelection?.()?.toString() ?? "";
+      if (selText.trim().length > 0) toCopy = selText;
     } catch { /* ignore */ }
     try {
       await navigator.clipboard.writeText(toCopy);
