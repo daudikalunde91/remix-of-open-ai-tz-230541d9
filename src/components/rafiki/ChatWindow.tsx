@@ -452,19 +452,35 @@ function AssistantActions({
   const [copied, setCopied] = useState(false);
   const [reaction, setReaction] = useState<"like" | "dislike" | null>(null);
 
+  const containerRef = useRef<HTMLDivElement>(null);
+
   const onCopy = async () => {
+    // Prefer the user's current selection if it's inside this message
+    let toCopy = text;
     try {
-      await navigator.clipboard.writeText(text);
+      const sel = window.getSelection?.();
+      const selText = sel?.toString() ?? "";
+      if (
+        selText.trim().length > 0 &&
+        containerRef.current &&
+        sel &&
+        sel.rangeCount > 0 &&
+        containerRef.current.contains(sel.getRangeAt(0).commonAncestorContainer)
+      ) {
+        toCopy = selText;
+      }
+    } catch { /* ignore */ }
+    try {
+      await navigator.clipboard.writeText(toCopy);
       setCopied(true);
-      toast.success("Copied to clipboard");
+      toast.success(toCopy === text ? "Copied full reply" : "Copied selection");
       setTimeout(() => setCopied(false), 1600);
     } catch {
-      // Fallback
       const ta = document.createElement("textarea");
-      ta.value = text;
+      ta.value = toCopy;
       document.body.appendChild(ta);
       ta.select();
-      try { document.execCommand("copy"); toast.success("Copied to clipboard"); }
+      try { document.execCommand("copy"); toast.success("Copied"); }
       catch { toast.error("Couldn't copy"); }
       document.body.removeChild(ta);
     }
