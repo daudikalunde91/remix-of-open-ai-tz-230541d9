@@ -161,6 +161,9 @@
   max-width: 100%;
   overflow-wrap: anywhere;
   word-break: break-word;
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
 }
 .rafiki-markdown pre {
   max-width: 100%;
