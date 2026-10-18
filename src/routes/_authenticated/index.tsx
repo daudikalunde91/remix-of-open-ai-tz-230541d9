@@ -15,6 +15,8 @@ export const Route = createFileRoute("/_authenticated/")({
         { name: "description", content: description },
         { property: "og:title", content: title },
         { property: "og:description", content: description },
+        { property: "og:type", content: "website" },
+        { name: "twitter:card", content: "summary" },
         { property: "og:url", content: url },
       ],
       links: [{ rel: "canonical", href: url }],

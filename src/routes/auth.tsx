@@ -7,7 +7,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -26,6 +26,8 @@ export const Route = createFileRoute("/auth")({
         { name: "description", content: description },
         { property: "og:title", content: title },
         { property: "og:description", content: description },
+        { property: "og:type", content: "website" },
+        { name: "twitter:card", content: "summary" },
         { property: "og:url", content: url },
       ],
       links: [{ rel: "canonical", href: url }],
@@ -96,9 +98,10 @@ function AuthPage() {
           )}
         </div>
 
-        <p className="mt-6 text-center text-[11px] text-muted-foreground">
-          By continuing you agree to be a friendly human.
-        </p>
+        <nav aria-label="Legal" className="mt-6 flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs text-muted-foreground">
+          <Link to="/privacy" className="hover:text-primary hover:underline">Privacy Policy</Link>
+          <Link to="/terms" className="hover:text-primary hover:underline">Terms of Service</Link>
+        </nav>
       </div>
     </div>
   );

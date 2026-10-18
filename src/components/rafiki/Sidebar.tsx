@@ -205,6 +205,10 @@ export function Sidebar({
           </DropdownMenuContent>
         </DropdownMenu>
 
+        <nav aria-label="Legal" className="mt-2 flex flex-wrap gap-x-4 gap-y-2 px-3 text-[11px] text-muted-foreground">
+          <Link to="/privacy" onClick={onNavigate} className="hover:text-foreground hover:underline">Privacy Policy</Link>
+          <Link to="/terms" onClick={onNavigate} className="hover:text-foreground hover:underline">Terms of Service</Link>
+        </nav>
         <div className="mt-2 flex items-center gap-2 px-3 py-2 text-[11px] text-muted-foreground">
           <Logo size={16} />
           <span>Crafted by Mr Daudi Kalunde · Tanzania</span>
