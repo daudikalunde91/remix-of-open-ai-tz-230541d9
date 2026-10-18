@@ -1,5 +1,5 @@
 # Legal pages
-- [ ] Add public Privacy Policy and Terms of Service pages reflecting current data handling.
-- [ ] Link policies from sign-in and chat navigation and verify access.
-- [ ] Apply required package security update.
-- [ ] Obtain verified privacy contact and legal review from the owner before store submission.
+- [x] Add public Privacy Policy and Terms of Service pages reflecting current data handling.
+- [x] Link policies from sign-in and chat navigation and verify public access, navigation and small-screen layout.
+- [x] Apply required package security update.
+- [ ] Owner must supply a verified contact email and confirm legal, provider and account-deletion details before store submission.
