@@ -170,6 +170,16 @@ export function ChatWindow({ threadId }: { threadId: string }) {
       setInput("");
       return;
     }
+    // Auto-detect image requests in any language (e.g. "tengeneza picha ya...", "draw a logo of...")
+    if (text && pendingFiles.length === 0) {
+      const imgMatch = text.match(IMAGE_INTENT_RE);
+      if (imgMatch) {
+        setInput("");
+        const prompt = (text.replace(IMAGE_INTENT_RE, "").trim() || text).replace(/^(ya|of|for|a|an|the)\s+/i, "").trim() || text;
+        void generateImage(prompt);
+        return;
+      }
+    }
     const files = pendingFiles;
     setInput("");
     setPendingFiles([]);
@@ -356,9 +366,6 @@ export function ChatWindow({ threadId }: { threadId: string }) {
                 <DropdownMenuItem onClick={shareScreen} className="cursor-pointer focus:bg-zinc-800">
                   <MonitorUp className="mr-2 size-4" /> Share screen
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={generateImage} className="cursor-pointer focus:bg-zinc-800">
-                  <ImagePlus className="mr-2 size-4" /> Create image
-                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
 
@@ -377,7 +384,7 @@ export function ChatWindow({ threadId }: { threadId: string }) {
                 }
               }}
               rows={1}
-              placeholder="Ask Rafiki anything — in any language…"
+              placeholder="Ask Rafiki"
               className="flex-1 resize-none bg-transparent px-2 py-2 text-sm outline-none placeholder:text-muted-foreground"
               style={{ maxHeight: "120px" }}
               autoFocus
