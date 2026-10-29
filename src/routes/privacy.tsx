@@ -44,7 +44,7 @@ const sections: LegalSection[] = [
   { id: "security", title: "Security and international processing", content: <p>The application requires sign-in for AI requests and restricts account database access. No internet service can promise complete security. Providers may process information outside your country; the owner must confirm any legally required transfer arrangements and privacy rights for the markets served.</p> },
   { id: "children", title: "Children's privacy", content: <p>A children's service and age-verification process have not been established. The owner must confirm the intended audience and any parental-consent requirements before distribution. Do not submit a child's personal information without appropriate authority.</p> },
   { id: "contact", title: "Contact and updates", content: <>
-    <p>Privacy contact: pending confirmation by DRS Company Limited. A verified contact email and any legally required business address must be added before this draft is used as a final policy.</p>
+    <p>Privacy contact: DRS Company Limited — daudikalunde29@gmail.com or +255 665 926 575. A legally required business address and any other mandatory disclosures must still be confirmed through legal review before store submission.</p>
     <p>Changes will be reflected in this policy's update date. See also the <Link to="/terms">Terms of Service</Link>.</p>
   </> },
 ];
