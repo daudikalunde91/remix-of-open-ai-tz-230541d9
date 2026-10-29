@@ -55,7 +55,7 @@ import { toast } from "sonner";
 // Matches both verb forms ("tengeneza picha ya...", "draw an image of...")
 // and bare noun forms ("picha ya mawingu", "an image of clouds").
 const IMAGE_INTENT_RE =
-  /(generate|create|draw|make|paint|design|tengeneza|tengenezee|chora|umba|crée|creer|dessine|génère|genere)\w*\s+(an?\s+|une\s+)?(image|picture|photo|picha|painting|art(work)?|logo|poster|banner|illustration)|\b(picha|image|picture|photo)\s+(ya|za|of)\b/i;
+  /(generate|create|draw|make|paint|design|show|tengeneza|tengenezee|chora|umba|onyesha|nionyeshe|leta|taka|crée|creer|dessine|génère|genere|montre)\w*\s+(an?\s+|une\s+)?(image|picture|photo|picha|painting|art(work)?|logo|poster|banner|illustration)|\b(picha|image|picture|photo)\s+(ya|za|of)\b/i;
 
 // Strips fake tool-call JSON the model sometimes emits (e.g. dalle.text2im blobs).
 function stripImageToolJson(text: string): string {
