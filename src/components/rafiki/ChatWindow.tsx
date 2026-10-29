@@ -34,7 +34,6 @@ import {
   Download,
   FileText,
   Image as ImageIcon,
-  ImagePlus,
   Mic,
   MicOff,
   MonitorUp,
@@ -45,8 +44,6 @@ import {
   Square,
   ThumbsDown,
   ThumbsUp,
-  Volume2,
-  VolumeX,
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
