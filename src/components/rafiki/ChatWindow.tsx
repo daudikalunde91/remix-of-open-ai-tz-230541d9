@@ -52,6 +52,10 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
+// Detects image-generation requests in English, Swahili and French.
+const IMAGE_INTENT_RE =
+  /(generate|create|draw|make|paint|design|tengeneza|tengenezee|chora|umba|crée|creer|dessine|génère|genere)\w*\s+(an?\s+|une\s+)?(image|picture|photo|picha|painting|art(work)?|logo|poster|banner|illustration)/i;
+
 export function ChatWindow({ threadId }: { threadId: string }) {
   const initialMessages = useMemo<UIMessage[]>(() => getThread(threadId)?.messages ?? [], [threadId]);
   const [voiceMode, setVoiceMode] = useState(false);
@@ -390,22 +394,7 @@ export function ChatWindow({ threadId }: { threadId: string }) {
               autoFocus
             />
 
-            {/* Right: voice toggle, mic, send */}
-            {isSpeechSynthesisSupported() && (
-              <Button
-                type="button"
-                size="icon"
-                variant="ghost"
-                className="size-9 shrink-0 rounded-full"
-                aria-label={voiceMode ? "Disable voice replies" : "Enable voice replies"}
-                onClick={() => {
-                  if (voiceMode) { cancelSpeech(); setVoiceMode(false); toast("Voice replies off"); }
-                  else { setVoiceMode(true); toast("Voice replies on 🔊"); }
-                }}
-              >
-                {voiceMode ? <Volume2 className="size-5 text-primary" /> : <VolumeX className="size-5" />}
-              </Button>
-            )}
+            {/* Right: mic, send */}
             <MicInline
               onText={(t) => setInput((prev) => (prev ? prev.trimEnd() + " " + t : t))}
             />
