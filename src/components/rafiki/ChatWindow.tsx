@@ -52,8 +52,17 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 // Detects image-generation requests in English, Swahili and French.
+// Matches both verb forms ("tengeneza picha ya...", "draw an image of...")
+// and bare noun forms ("picha ya mawingu", "an image of clouds").
 const IMAGE_INTENT_RE =
-  /(generate|create|draw|make|paint|design|tengeneza|tengenezee|chora|umba|crée|creer|dessine|génère|genere)\w*\s+(an?\s+|une\s+)?(image|picture|photo|picha|painting|art(work)?|logo|poster|banner|illustration)/i;
+  /(generate|create|draw|make|paint|design|show|tengeneza|tengenezee|chora|umba|onyesha|nionyeshe|leta|taka|crée|creer|dessine|génère|genere|montre)\w*\s+(an?\s+|une\s+)?(image|picture|photo|picha|painting|art(work)?|logo|poster|banner|illustration)|\b(picha|image|picture|photo)\s+(ya|za|of)\b/i;
+
+// Strips fake tool-call JSON the model sometimes emits (e.g. dalle.text2im blobs).
+function stripImageToolJson(text: string): string {
+  return text
+    .replace(/\{[^{}]*"action"\s*:\s*"[^"]*(text2im|image_gen|generate_image)[^"]*"[^{}]*(\{[^{}]*\}[^{}]*)*\}/gi, "")
+    .trim();
+}
 
 export function ChatWindow({ threadId }: { threadId: string }) {
   const initialMessages = useMemo<UIMessage[]>(() => getThread(threadId)?.messages ?? [], [threadId]);
@@ -284,7 +293,8 @@ export function ChatWindow({ threadId }: { threadId: string }) {
           ) : (
             <div className="flex flex-col gap-6">
               {messages.map((m) => {
-                const text = m.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
+                const rawText = m.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
+                const text = m.role === "assistant" ? stripImageToolJson(rawText) : rawText;
                 const files = m.parts.filter((p): p is FileUIPart => p.type === "file");
                 return (
                   <Message key={m.id} from={m.role}>
