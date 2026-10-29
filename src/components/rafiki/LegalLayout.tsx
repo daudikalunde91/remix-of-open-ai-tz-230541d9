@@ -25,7 +25,7 @@ export function LegalLayout({ title, introduction, sections }: {
         <header className="max-w-3xl">
           <p className="mb-3 text-sm font-medium text-primary">Rafiki AI · DRS Company Limited</p>
           <h1 className="text-3xl font-semibold sm:text-4xl">{title}</h1>
-          <p className="mt-3 text-sm text-muted-foreground">Last updated: October 18, 2026 · Draft for owner review</p>
+          <p className="mt-3 text-sm text-muted-foreground">Last updated: October 29, 2026 · Draft for owner review</p>
           <p className="mt-6 text-base leading-7 text-muted-foreground">{introduction}</p>
         </header>
         <div className="mt-10 grid items-start gap-10 lg:grid-cols-[220px_minmax(0,1fr)]">
