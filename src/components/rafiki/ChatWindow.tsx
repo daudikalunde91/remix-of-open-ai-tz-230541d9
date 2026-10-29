@@ -34,7 +34,6 @@ import {
   Download,
   FileText,
   Image as ImageIcon,
-  ImagePlus,
   Mic,
   MicOff,
   MonitorUp,
@@ -51,6 +50,10 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+
+// Detects image-generation requests in English, Swahili and French.
+const IMAGE_INTENT_RE =
+  /(generate|create|draw|make|paint|design|tengeneza|tengenezee|chora|umba|crée|creer|dessine|génère|genere)\w*\s+(an?\s+|une\s+)?(image|picture|photo|picha|painting|art(work)?|logo|poster|banner|illustration)/i;
 
 export function ChatWindow({ threadId }: { threadId: string }) {
   const initialMessages = useMemo<UIMessage[]>(() => getThread(threadId)?.messages ?? [], [threadId]);
@@ -170,6 +173,16 @@ export function ChatWindow({ threadId }: { threadId: string }) {
       setInput("");
       return;
     }
+    // Auto-detect image requests in any language (e.g. "tengeneza picha ya...", "draw a logo of...")
+    if (text && pendingFiles.length === 0) {
+      const imgMatch = text.match(IMAGE_INTENT_RE);
+      if (imgMatch) {
+        setInput("");
+        const prompt = (text.replace(IMAGE_INTENT_RE, "").trim() || text).replace(/^(ya|of|for|a|an|the)\s+/i, "").trim() || text;
+        void generateImage(prompt);
+        return;
+      }
+    }
     const files = pendingFiles;
     setInput("");
     setPendingFiles([]);
@@ -190,10 +203,10 @@ export function ChatWindow({ threadId }: { threadId: string }) {
     e.target.value = "";
   };
 
-  const generateImage = async () => {
-    const prompt = window.prompt("Describe the image you want to create:");
-    if (!prompt || !prompt.trim()) return;
-    pushLocalUser(`🎨 Create image: ${prompt}`);
+  const generateImage = async (prompt: string) => {
+    const clean = prompt.trim();
+    if (!clean) return;
+    pushLocalUser(`🎨 ${clean}`);
     toast.loading("Creating your image…", { id: "imggen" });
     try {
       const { data: sess } = await supabase.auth.getSession();
@@ -203,7 +216,7 @@ export function ChatWindow({ threadId }: { threadId: string }) {
           "Content-Type": "application/json",
           Authorization: `Bearer ${sess.session?.access_token ?? ""}`,
         },
-        body: JSON.stringify({ prompt }),
+        body: JSON.stringify({ prompt: clean }),
       });
       if (!res.ok) throw new Error(await res.text());
       const { image } = await res.json();
@@ -356,9 +369,6 @@ export function ChatWindow({ threadId }: { threadId: string }) {
                 <DropdownMenuItem onClick={shareScreen} className="cursor-pointer focus:bg-zinc-800">
                   <MonitorUp className="mr-2 size-4" /> Share screen
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={generateImage} className="cursor-pointer focus:bg-zinc-800">
-                  <ImagePlus className="mr-2 size-4" /> Create image
-                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
 
@@ -377,28 +387,13 @@ export function ChatWindow({ threadId }: { threadId: string }) {
                 }
               }}
               rows={1}
-              placeholder="Ask Rafiki anything — in any language…"
+              placeholder="Ask Rafiki"
               className="flex-1 resize-none bg-transparent px-2 py-2 text-sm outline-none placeholder:text-muted-foreground"
               style={{ maxHeight: "120px" }}
               autoFocus
             />
 
-            {/* Right: voice toggle, mic, send */}
-            {isSpeechSynthesisSupported() && (
-              <Button
-                type="button"
-                size="icon"
-                variant="ghost"
-                className="size-9 shrink-0 rounded-full"
-                aria-label={voiceMode ? "Disable voice replies" : "Enable voice replies"}
-                onClick={() => {
-                  if (voiceMode) { cancelSpeech(); setVoiceMode(false); toast("Voice replies off"); }
-                  else { setVoiceMode(true); toast("Voice replies on 🔊"); }
-                }}
-              >
-                {voiceMode ? <Volume2 className="size-5 text-primary" /> : <VolumeX className="size-5" />}
-              </Button>
-            )}
+            {/* Right: mic, send */}
             <MicInline
               onText={(t) => setInput((prev) => (prev ? prev.trimEnd() + " " + t : t))}
             />
