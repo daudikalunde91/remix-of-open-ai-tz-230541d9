@@ -190,10 +190,10 @@ export function ChatWindow({ threadId }: { threadId: string }) {
     e.target.value = "";
   };
 
-  const generateImage = async () => {
-    const prompt = window.prompt("Describe the image you want to create:");
-    if (!prompt || !prompt.trim()) return;
-    pushLocalUser(`🎨 Create image: ${prompt}`);
+  const generateImage = async (prompt: string) => {
+    const clean = prompt.trim();
+    if (!clean) return;
+    pushLocalUser(`🎨 ${clean}`);
     toast.loading("Creating your image…", { id: "imggen" });
     try {
       const { data: sess } = await supabase.auth.getSession();
@@ -203,7 +203,7 @@ export function ChatWindow({ threadId }: { threadId: string }) {
           "Content-Type": "application/json",
           Authorization: `Bearer ${sess.session?.access_token ?? ""}`,
         },
-        body: JSON.stringify({ prompt }),
+        body: JSON.stringify({ prompt: clean }),
       });
       if (!res.ok) throw new Error(await res.text());
       const { image } = await res.json();
