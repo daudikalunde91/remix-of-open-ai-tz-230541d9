@@ -215,12 +215,34 @@ export function ChatWindow({ threadId }: { threadId: string }) {
     const files = pendingFiles;
     setInput("");
     setPendingFiles([]);
-    // Convert files to FileList-compatible (DataTransfer)
+    // Split attachments: images/PDFs go to the model as-is; Word docs and
+    // text files are converted to plain text so the model can read them.
+    const attachFiles: File[] = [];
+    let docText = "";
+    for (const f of files) {
+      if (isNativeAttachment(f)) {
+        attachFiles.push(f);
+      } else if (isDocx(f) || isPlainTextFile(f)) {
+        try {
+          const extracted = (await extractFileText(f)).trim();
+          if (extracted) docText += `\n\n📄 **${f.name}**:\n${extracted.slice(0, 20000)}`;
+          else toast.error(`${f.name}: no readable text found.`);
+        } catch {
+          toast.error(`Couldn't read ${f.name}. Try a PDF or image instead.`);
+        }
+      } else {
+        toast.error(`${f.name}: this file type isn't supported yet.`);
+      }
+    }
     const dt = new DataTransfer();
-    files.forEach((f) => dt.items.add(f));
+    attachFiles.forEach((f) => dt.items.add(f));
+    const finalText =
+      (text + docText).trim() ||
+      (attachFiles.length > 0 ? "Please read the attached file(s) and tell me what's in them." : "");
+    if (!finalText && attachFiles.length === 0) return;
     await sendMessage({
-      text: text || "Please read the attached file(s) and tell me what's in them.",
-      files: dt.files,
+      text: finalText,
+      files: attachFiles.length > 0 ? dt.files : undefined,
     });
   };
 
