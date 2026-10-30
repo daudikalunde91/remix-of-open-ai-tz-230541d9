@@ -64,6 +64,26 @@ function stripImageToolJson(text: string): string {
     .trim();
 }
 
+// The chat model can only read images and PDFs directly. Word docs and plain-text
+// files are converted to text here before sending.
+const isDocx = (f: File) =>
+  f.type === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
+  /\.docx$/i.test(f.name);
+const isPlainTextFile = (f: File) =>
+  f.type.startsWith("text/") || /\.(md|csv|json|txt|log)$/i.test(f.name);
+const isNativeAttachment = (f: File) =>
+  f.type.startsWith("image/") || f.type === "application/pdf";
+
+async function extractFileText(file: File): Promise<string> {
+  if (isDocx(file)) {
+    const mammoth = await import("mammoth");
+    const arrayBuffer = await file.arrayBuffer();
+    const result = await mammoth.extractRawText({ arrayBuffer });
+    return result.value;
+  }
+  return file.text();
+}
+
 export function ChatWindow({ threadId }: { threadId: string }) {
   const initialMessages = useMemo<UIMessage[]>(() => getThread(threadId)?.messages ?? [], [threadId]);
   const [voiceMode, setVoiceMode] = useState(false);
@@ -195,12 +215,34 @@ export function ChatWindow({ threadId }: { threadId: string }) {
     const files = pendingFiles;
     setInput("");
     setPendingFiles([]);
-    // Convert files to FileList-compatible (DataTransfer)
+    // Split attachments: images/PDFs go to the model as-is; Word docs and
+    // text files are converted to plain text so the model can read them.
+    const attachFiles: File[] = [];
+    let docText = "";
+    for (const f of files) {
+      if (isNativeAttachment(f)) {
+        attachFiles.push(f);
+      } else if (isDocx(f) || isPlainTextFile(f)) {
+        try {
+          const extracted = (await extractFileText(f)).trim();
+          if (extracted) docText += `\n\n📄 **${f.name}**:\n${extracted.slice(0, 20000)}`;
+          else toast.error(`${f.name}: no readable text found.`);
+        } catch {
+          toast.error(`Couldn't read ${f.name}. Try a PDF or image instead.`);
+        }
+      } else {
+        toast.error(`${f.name}: this file type isn't supported yet.`);
+      }
+    }
     const dt = new DataTransfer();
-    files.forEach((f) => dt.items.add(f));
+    attachFiles.forEach((f) => dt.items.add(f));
+    const finalText =
+      (text + docText).trim() ||
+      (attachFiles.length > 0 ? "Please read the attached file(s) and tell me what's in them." : "");
+    if (!finalText && attachFiles.length === 0) return;
     await sendMessage({
-      text: text || "Please read the attached file(s) and tell me what's in them.",
-      files: dt.files,
+      text: finalText,
+      files: attachFiles.length > 0 ? dt.files : undefined,
     });
   };
 
