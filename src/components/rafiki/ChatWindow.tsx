@@ -64,6 +64,26 @@ function stripImageToolJson(text: string): string {
     .trim();
 }
 
+// The chat model can only read images and PDFs directly. Word docs and plain-text
+// files are converted to text here before sending.
+const isDocx = (f: File) =>
+  f.type === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
+  /\.docx$/i.test(f.name);
+const isPlainTextFile = (f: File) =>
+  f.type.startsWith("text/") || /\.(md|csv|json|txt|log)$/i.test(f.name);
+const isNativeAttachment = (f: File) =>
+  f.type.startsWith("image/") || f.type === "application/pdf";
+
+async function extractFileText(file: File): Promise<string> {
+  if (isDocx(file)) {
+    const mammoth = await import("mammoth");
+    const arrayBuffer = await file.arrayBuffer();
+    const result = await mammoth.extractRawText({ arrayBuffer });
+    return result.value;
+  }
+  return file.text();
+}
+
 export function ChatWindow({ threadId }: { threadId: string }) {
   const initialMessages = useMemo<UIMessage[]>(() => getThread(threadId)?.messages ?? [], [threadId]);
   const [voiceMode, setVoiceMode] = useState(false);
