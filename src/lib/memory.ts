@@ -1,221 +1,130 @@
-// Persistent Memory System — stored in Supabase `memories` table per user,
-// with a local cache for fast synchronous reads from the UI.
-
+// Cloud rows are authoritative; browser cache is namespaced by authenticated account.
 import { supabase } from "@/integrations/supabase/client";
+import { replacementMemory } from "@/lib/memory-rules";
 
-export type Memory = {
-  id: string;
-  content: string;
-  createdAt: number;
-};
-
-const UID_KEY_FALLBACK = "rafiki.user.id";
-let currentUid: string = "anon";
+export type Memory = { id: string; content: string; createdAt: number };
+let currentUid = "anon";
 let cache: Memory[] = [];
 let hydrated = false;
-
-function isBrowser() {
-  return typeof window !== "undefined";
-}
-
-function cacheKey(uid: string) {
-  return `rafiki.memories.cache.v2.${uid}`;
-}
+let operations: Promise<unknown> = Promise.resolve();
+const isBrowser = () => typeof window !== "undefined";
+const cacheKey = (uid: string) => `rafiki.memories.cache.v2.${uid}`;
 
 function emit() {
-  if (isBrowser()) {
-    window.dispatchEvent(new CustomEvent("rafiki:memories-updated"));
-  }
+  if (isBrowser()) window.dispatchEvent(new CustomEvent("rafiki:memories-updated"));
 }
-
 function persistCache() {
-  if (!isBrowser()) return;
-  try {
-    window.localStorage.setItem(cacheKey(currentUid), JSON.stringify(cache));
-  } catch {
-    // ignore quota
-  }
+  if (!isBrowser() || currentUid === "anon") return;
+  try { window.localStorage.setItem(cacheKey(currentUid), JSON.stringify(cache)); } catch { /* optional cache */ }
 }
-
-function loadCache(uid: string): Memory[] {
-  if (!isBrowser()) return [];
-  try {
-    const raw = window.localStorage.getItem(cacheKey(uid));
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as Memory[];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
+function setUid(uid: string) {
+  if (uid === currentUid) return;
+  currentUid = uid;
+  cache = [];
+  hydrated = false;
+  emit();
 }
-
-async function hydrateFromServer() {
-  if (currentUid === "anon") {
-    cache = [];
-    hydrated = true;
-    emit();
-    return;
+async function signedInUid() {
+  const { data, error } = await supabase.auth.getSession();
+  if (error || !data.session?.user.id) {
+    setUid("anon");
+    throw new Error("Sign in to save your memories.");
   }
-  const { data, error } = await supabase
-    .from("memories")
-    .select("id, content, created_at")
-    .order("created_at", { ascending: false });
-  if (error) {
-    console.warn("[memory] hydrate failed", error.message);
-    return;
+  setUid(data.session.user.id);
+  return data.session.user.id;
+}
+async function hydrateFromServer(uid: string) {
+  const rows: Memory[] = [];
+  for (let offset = 0; ; offset += 500) {
+    const { data, error } = await supabase.from("memories")
+      .select("id, content, created_at").eq("user_id", uid)
+      .order("created_at", { ascending: false }).order("id")
+      .range(offset, offset + 499);
+    if (error) throw new Error("Couldn't load your memories. Please try again.");
+    rows.push(...(data ?? []).map((r) => ({ id: r.id, content: r.content, createdAt: new Date(r.created_at).getTime() })));
+    if ((data?.length ?? 0) < 500) break;
   }
-  cache = (data ?? []).map((r) => ({
-    id: r.id as string,
-    content: r.content as string,
-    createdAt: new Date(r.created_at as string).getTime(),
-  }));
+  if (currentUid !== uid) return;
+  cache = rows;
   hydrated = true;
   persistCache();
   emit();
 }
 
-function setUid(uid: string) {
-  if (uid === currentUid) return;
-  currentUid = uid;
-  cache = loadCache(uid); // optimistic cache while server hydrates
-  hydrated = false;
-  emit();
-  void hydrateFromServer();
-}
-
-// Initialize from current session + listen for changes.
+// Do not await database work within an auth callback (auth holds a session lock).
 if (isBrowser()) {
-  void supabase.auth.getSession().then(({ data }) => {
-    const uid = data.session?.user.id ?? "anon";
-    setUid(uid);
-  });
   supabase.auth.onAuthStateChange((_event, session) => {
     setUid(session?.user.id ?? "anon");
+    if (session) setTimeout(() => { void refreshMemories().catch(() => {}); }, 0);
+  });
+  void refreshMemories().catch(() => {});
+}
+
+function serialize<T>(work: () => Promise<T>): Promise<T> {
+  const result = operations.then(work, work);
+  operations = result.catch(() => {});
+  return result;
+}
+function validate(content: string) {
+  const trimmed = content.trim();
+  if (trimmed.length < 3 || trimmed.length > 300) throw new Error("A memory must contain 3–300 characters.");
+  return trimmed;
+}
+const normalize = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
+export const getUserId = () => currentUid;
+export const loadMemories = () => cache;
+export const isHydrated = () => hydrated;
+export async function refreshMemories() {
+  const uid = await signedInUid();
+  await operations;
+  await hydrateFromServer(uid);
+}
+
+export function addMemory(content: string): Promise<Memory | null> {
+  return serialize(async () => {
+    const trimmed = validate(content);
+    const uid = await signedInUid();
+    await hydrateFromServer(uid);
+    if (cache.some((m) => normalize(m.content) === normalize(trimmed))) return null;
+    const existing = replacementMemory(cache, trimmed);
+    const query = existing
+      ? supabase.from("memories").update({ content: trimmed }).eq("id", existing.id).eq("user_id", uid)
+      : supabase.from("memories").insert({ user_id: uid, content: trimmed });
+    const { data, error } = await query.select("id, content, created_at").single();
+    if (error || !data) throw new Error("Couldn't save your memory. Please try again.");
+    const memory = { id: data.id, content: data.content, createdAt: new Date(data.created_at).getTime() };
+    if (currentUid === uid) {
+      cache = [memory, ...cache.filter((m) => m.id !== memory.id)];
+      persistCache(); emit();
+    }
+    return memory;
   });
 }
-
-export function getUserId(): string {
-  if (currentUid !== "anon") return currentUid;
-  if (!isBrowser()) return "anon";
-  let id = window.localStorage.getItem(UID_KEY_FALLBACK);
-  if (!id) {
-    id = "u_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
-    window.localStorage.setItem(UID_KEY_FALLBACK, id);
-  }
-  return id;
-}
-
-export function loadMemories(): Memory[] {
-  return cache;
-}
-
-function normalize(s: string) {
-  return s.trim().toLowerCase().replace(/\s+/g, " ");
-}
-
-function newUuid(): string {
-  if (isBrowser() && typeof crypto !== "undefined" && "randomUUID" in crypto) {
-    return (crypto as Crypto).randomUUID();
-  }
-  // RFC4122-ish fallback
-  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
-    const r = (Math.random() * 16) | 0;
-    const v = c === "x" ? r : (r & 0x3) | 0x8;
-    return v.toString(16);
+export function updateMemory(id: string, content: string): Promise<void> {
+  return serialize(async () => {
+    const trimmed = validate(content);
+    const uid = await signedInUid();
+    const { data, error } = await supabase.from("memories").update({ content: trimmed })
+      .eq("id", id).eq("user_id", uid).select("id").single();
+    if (error || !data) throw new Error("Couldn't update your memory. Please try again.");
+    await hydrateFromServer(uid);
   });
 }
-
-export function addMemory(content: string): Memory | null {
-  const trimmed = content.trim();
-  if (!trimmed || trimmed.length < 3 || trimmed.length > 300) return null;
-  if (cache.some((m) => normalize(m.content) === normalize(trimmed))) return null;
-
-  const mem: Memory = { id: newUuid(), content: trimmed, createdAt: Date.now() };
-  cache = [mem, ...cache];
-  persistCache();
-  emit();
-
-  if (currentUid !== "anon") {
-    void supabase
-      .from("memories")
-      .insert({ id: mem.id, user_id: currentUid, content: trimmed })
-      .then(({ error }) => {
-        if (error) {
-          console.warn("[memory] insert failed", error.message);
-          // rollback
-          cache = cache.filter((m) => m.id !== mem.id);
-          persistCache();
-          emit();
-        }
-      });
-  }
-  return mem;
+export function deleteMemory(id: string): Promise<void> {
+  return serialize(async () => {
+    const uid = await signedInUid();
+    const { error } = await supabase.from("memories").delete().eq("id", id).eq("user_id", uid);
+    if (error) throw new Error("Couldn't remove your memory. Please try again.");
+    await hydrateFromServer(uid);
+  });
 }
-
-export function deleteMemory(id: string) {
-  const prev = cache;
-  cache = cache.filter((m) => m.id !== id);
-  persistCache();
-  emit();
-  if (currentUid !== "anon") {
-    void supabase
-      .from("memories")
-      .delete()
-      .eq("id", id)
-      .then(({ error }) => {
-        if (error) {
-          console.warn("[memory] delete failed", error.message);
-          cache = prev;
-          persistCache();
-          emit();
-        }
-      });
-  }
-}
-
-export function clearMemories() {
-  const prev = cache;
-  cache = [];
-  persistCache();
-  emit();
-  if (currentUid !== "anon") {
-    void supabase
-      .from("memories")
-      .delete()
-      .eq("user_id", currentUid)
-      .then(({ error }) => {
-        if (error) {
-          console.warn("[memory] clear failed", error.message);
-          cache = prev;
-          persistCache();
-          emit();
-        }
-      });
-  }
-}
-
-export function updateMemory(id: string, content: string) {
-  const trimmed = content.trim();
-  cache = cache.map((m) => (m.id === id ? { ...m, content: trimmed } : m));
-  persistCache();
-  emit();
-  if (currentUid !== "anon") {
-    void supabase
-      .from("memories")
-      .update({ content: trimmed })
-      .eq("id", id)
-      .then(({ error }) => {
-        if (error) console.warn("[memory] update failed", error.message);
-      });
-  }
-}
-
-export async function refreshMemories(): Promise<void> {
-  await hydrateFromServer();
-}
-
-export function isHydrated(): boolean {
-  return hydrated;
+export function clearMemories(): Promise<void> {
+  return serialize(async () => {
+    const uid = await signedInUid();
+    const { error } = await supabase.from("memories").delete().eq("user_id", uid);
+    if (error) throw new Error("Couldn't clear your memories. Please try again.");
+    await hydrateFromServer(uid);
+  });
 }
 
 // ---- Auto-detection ----------------------------------------------------
@@ -242,7 +151,7 @@ export function extractMemories(text: string): string[] {
   const out: string[] = [];
   for (const p of PATTERNS) {
     const m = text.match(p.re);
-    if (m) {
+    if (m?.[1]) {
       const value = p.label(m);
       if (value && !out.includes(value)) out.push(value);
     }
@@ -270,16 +179,16 @@ const CLEAR = [
 ];
 const FORGET = /^\s*(?:forget|delete) (?:this memory: ?|memory: ?)?(.{2,200})$/i;
 const FORGET_SW = /^\s*(?:sahau|futa)(?: kumbukumbu)?:?\s+(.{2,200})$/i;
-const UPDATE = /^\s*update (?:my )?memory:?\s+(.{2,200})$/i;
+const UPDATE = /^\s*(?:update (?:my )?memory|sasisha (?:kumbukumbu|memory)(?: yangu)?):?\s+(.{2,300})$/i;
 
 export function parseMemoryCommand(text: string): MemoryCommand | null {
   const t = text.trim();
   if (SHOW.some((re) => re.test(t))) return { kind: "show" };
   if (CLEAR.some((re) => re.test(t))) return { kind: "clear" };
   const f = t.match(FORGET) || t.match(FORGET_SW);
-  if (f) return { kind: "forget", query: f[1] };
+  if (f?.[1]) return { kind: "forget", query: f[1] };
   const u = t.match(UPDATE);
-  if (u) return { kind: "update", query: u[1] };
+  if (u?.[1]) return { kind: "update", query: u[1] };
   return null;
 }
 
