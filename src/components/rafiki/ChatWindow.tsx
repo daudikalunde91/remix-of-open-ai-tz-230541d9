@@ -16,14 +16,16 @@ import {
 import { deriveTitle, getThread, upsertThread } from "@/lib/chat-storage";
 import {
   addMemory,
-  buildMemoryContext,
   clearMemories,
   deleteMemory,
   extractMemories,
   loadMemories,
   parseMemoryCommand,
+  refreshMemories,
+  updateMemory,
 } from "@/lib/memory";
 import { useSpeechRecognition, speak, cancelSpeech, isSpeechSynthesisSupported } from "@/hooks/use-speech";
+import { accountName } from "@/lib/memory-rules";
 import { supabase } from "@/integrations/supabase/client";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type FileUIPart, type UIMessage } from "ai";
@@ -105,7 +107,7 @@ export function ChatWindow({ threadId }: { threadId: string }) {
         .select("full_name, username")
         .eq("id", data.user.id)
         .maybeSingle();
-      setProfile(p ?? null);
+      setProfile({ full_name: accountName(p, data.user.user_metadata), username: p?.username ?? null });
     })();
   }, []);
 
@@ -113,7 +115,6 @@ export function ChatWindow({ threadId }: { threadId: string }) {
     () =>
       new DefaultChatTransport({
         api: "/api/chat",
-        body: () => ({ memoryContext: buildMemoryContext() }),
         headers: async (): Promise<Record<string, string>> => {
           const { data } = await supabase.auth.getSession();
           const token = data.session?.access_token;
@@ -132,14 +133,6 @@ export function ChatWindow({ threadId }: { threadId: string }) {
       toast.error(err.message || "Something went wrong. Please try again.");
     },
     onFinish: ({ message }) => {
-      const lastUser = [...messages, message].reverse().find((m) => m.role === "user");
-      if (lastUser) {
-        const text = lastUser.parts.map((p) => (p.type === "text" ? p.text : "")).join(" ");
-        const facts = extractMemories(text);
-        let saved = 0;
-        for (const f of facts) if (addMemory(f)) saved++;
-        if (saved > 0) toast.success("I've remembered that for future conversations.");
-      }
       // Auto-speak assistant reply when voice mode is on
       if (voiceMode && message.role === "assistant") {
         const text = message.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
@@ -168,9 +161,10 @@ export function ChatWindow({ threadId }: { threadId: string }) {
     setMessages((prev) => [...prev, m]);
   };
 
-  const handleMemoryCommand = (text: string): boolean => {
+  const handleMemoryCommand = async (text: string): Promise<boolean> => {
     const cmd = parseMemoryCommand(text);
     if (!cmd) return false;
+    await refreshMemories();
     pushLocalUser(text);
     if (cmd.kind === "show") {
       const list = loadMemories();
@@ -179,29 +173,51 @@ export function ChatWindow({ threadId }: { threadId: string }) {
         : "Here's what I remember about you:\n\n" + list.map((m, i) => `${i + 1}. ${m.content}`).join("\n"));
       return true;
     }
-    if (cmd.kind === "clear") { clearMemories(); pushLocalAssistant("Memory cleared. ✨"); return true; }
+    if (cmd.kind === "clear") { await clearMemories(); pushLocalAssistant("Memory cleared. ✨"); return true; }
     if (cmd.kind === "forget") {
       const list = loadMemories();
       const match = list.find((m) => m.content.toLowerCase().includes(cmd.query.toLowerCase()));
-      if (match) { deleteMemory(match.id); pushLocalAssistant(`Memory removed: "${match.content}"`); }
+      if (match) { await deleteMemory(match.id); pushLocalAssistant(`Memory removed: "${match.content}"`); }
       else pushLocalAssistant(`I couldn't find a memory matching "${cmd.query}".`);
       return true;
     }
-    if (cmd.kind === "update") { addMemory(cmd.query); pushLocalAssistant("Memory updated. ✅"); return true; }
+    if (cmd.kind === "update") {
+      const [oldText, newText] = cmd.query.split(/\s*(?:=>|→)\s*/);
+      if (newText && oldText) {
+        const match = loadMemories().find((m) => m.content.toLowerCase().includes(oldText.toLowerCase()));
+        if (!match) { pushLocalAssistant("I couldn't find that memory. You can edit it on the Memory page."); return true; }
+        await updateMemory(match.id, newText);
+      } else {
+        const facts = extractMemories(cmd.query);
+        if (!facts.length) { pushLocalAssistant("Use old memory => new memory, or edit it on the Memory page."); return true; }
+        for (const fact of facts) await addMemory(fact);
+      }
+      pushLocalAssistant("Memory updated. ✅");
+      return true;
+    }
     return false;
   };
 
+  const [savingMemory, setSavingMemory] = useState(false);
   const submit = async () => {
     const text = input.trim();
-    if ((!text && pendingFiles.length === 0) || isLoading) return;
+    if ((!text && pendingFiles.length === 0) || isLoading || savingMemory) return;
     if (typeof navigator !== "undefined" && !navigator.onLine) {
       toast.error("Please check your internet connection.");
       return;
     }
-    if (text && pendingFiles.length === 0 && handleMemoryCommand(text)) {
-      setInput("");
+    setSavingMemory(true);
+    try {
+      if (text && pendingFiles.length === 0 && await handleMemoryCommand(text)) {
+        setInput("");
+        return;
+      }
+      // Save explicit personal facts before generation, even if generation fails.
+      for (const fact of extractMemories(text)) await addMemory(fact);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't save your memory.");
       return;
-    }
+    } finally { setSavingMemory(false); }
     // Auto-detect image requests in any language (e.g. "tengeneza picha ya...", "draw a logo of...")
     if (text && pendingFiles.length === 0) {
       const imgMatch = text.match(IMAGE_INTENT_RE);
@@ -454,7 +470,7 @@ export function ChatWindow({ threadId }: { threadId: string }) {
                 <Square className="size-4" />
               </Button>
             ) : (
-              <Button type="submit" size="icon" className="size-9 shrink-0 rounded-full bg-gradient-brand text-primary-foreground" aria-label="Send">
+              <Button type="submit" disabled={savingMemory} size="icon" className="size-9 shrink-0 rounded-full bg-gradient-brand text-primary-foreground" aria-label="Send">
                 <Send className="size-4" />
               </Button>
             )}

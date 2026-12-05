@@ -5,9 +5,11 @@ import {
   deleteMemory,
   loadMemories,
   type Memory,
+  updateMemory,
+  refreshMemories,
 } from "@/lib/memory";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, Pencil, Check, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -37,39 +39,49 @@ export const Route = createFileRoute("/_authenticated/memory")({
 function MemoryPage() {
   const [memories, setMemories] = useState<Memory[]>([]);
   const [draft, setDraft] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const run = async (operation: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(true);
+    try { await operation(); }
+    catch (error) { toast.error(error instanceof Error ? error.message : "Couldn't save changes."); }
+    finally { setBusy(false); }
+  };
 
   const refresh = () => setMemories(loadMemories());
 
   useEffect(() => {
     refresh();
+    void refreshMemories().catch(() => toast.error("Couldn't load your memories. Please try again."));
     const sync = () => refresh();
     window.addEventListener("rafiki:memories-updated", sync);
     return () => window.removeEventListener("rafiki:memories-updated", sync);
   }, []);
 
-  const handleAdd = () => {
-    const m = addMemory(draft);
+  const handleAdd = () => run(async () => {
+    const m = await addMemory(draft);
     if (m) {
       toast.success("I've remembered that for future conversations.");
       setDraft("");
-      refresh();
-    } else {
-      toast.error("Couldn't save — empty, too long, or already saved.");
-    }
-  };
-
-  const handleDelete = (id: string) => {
-    deleteMemory(id);
+    } else toast.error("This memory is already saved.");
+  });
+  const handleDelete = (id: string) => run(async () => {
+    await deleteMemory(id);
     toast.success("Memory removed.");
-    refresh();
-  };
-
+  });
   const handleClear = () => {
     if (!confirm("Delete all saved memories? This cannot be undone.")) return;
-    clearMemories();
-    toast.success("Memory cleared.");
-    refresh();
+    void run(async () => { await clearMemories(); toast.success("Memory cleared."); });
   };
+  const handleSave = () => run(async () => {
+    if (!editingId) return;
+    await updateMemory(editingId, editDraft);
+    setEditingId(null);
+    toast.success("Memory updated.");
+  });
 
   return (
     <div className="mx-auto h-full w-full max-w-2xl overflow-y-auto px-4 py-8">
@@ -101,9 +113,9 @@ function MemoryPage() {
             }}
             placeholder="e.g. I'm a computer science student in Dar es Salaam."
             maxLength={300}
-            className="flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
+            className="min-w-0 flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
           />
-          <Button onClick={handleAdd} className="gap-1.5">
+          <Button disabled={busy} onClick={handleAdd} className="gap-1.5">
             <Plus className="size-4" /> Add
           </Button>
         </div>
@@ -115,6 +127,7 @@ function MemoryPage() {
           {memories.length > 0 && (
             <Button
               variant="ghost"
+              disabled={busy}
               size="sm"
               onClick={handleClear}
               className="text-destructive hover:text-destructive"
@@ -136,15 +149,21 @@ function MemoryPage() {
                 key={m.id}
                 className="group flex items-start gap-3 rounded-lg border border-border bg-card p-3 text-sm"
               >
-                <span className="flex-1 break-words">{m.content}</span>
-                <button
-                  type="button"
-                  onClick={() => handleDelete(m.id)}
-                  aria-label="Delete memory"
-                  className="text-muted-foreground transition hover:text-destructive"
-                >
-                  <Trash2 className="size-4" />
-                </button>
+                {editingId === m.id ? (
+                  <div className="flex min-w-0 flex-1 items-start gap-2">
+                    <textarea aria-label="Edit memory" value={editDraft} maxLength={300}
+                      onChange={(e) => setEditDraft(e.target.value)}
+                      className="min-w-0 flex-1 rounded-md border border-input bg-background p-2 text-sm" />
+                    <Button variant="ghost" size="icon" disabled={busy} onClick={handleSave} aria-label="Save memory" title="Save memory"><Check className="size-4" /></Button>
+                    <Button variant="ghost" size="icon" disabled={busy} onClick={() => setEditingId(null)} aria-label="Cancel editing" title="Cancel editing"><X className="size-4" /></Button>
+                  </div>
+                ) : (
+                  <>
+                    <span className="min-w-0 flex-1 break-words">{m.content}</span>
+                    <Button variant="ghost" size="icon" disabled={busy} onClick={() => { setEditingId(m.id); setEditDraft(m.content); }} aria-label="Edit memory" title="Edit memory" className="size-7 shrink-0 text-muted-foreground"><Pencil className="size-4" /></Button>
+                    <Button variant="ghost" size="icon" disabled={busy} onClick={() => handleDelete(m.id)} aria-label="Delete memory" title="Delete memory" className="size-7 shrink-0 text-muted-foreground hover:text-destructive"><Trash2 className="size-4" /></Button>
+                  </>
+                )}
               </li>
             ))}
           </ul>
