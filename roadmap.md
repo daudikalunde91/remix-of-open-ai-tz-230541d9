@@ -1,7 +1,7 @@
 # Account recognition and persistent memory
-- [ ] Use the signed-in account name in AI conversations.
-- [ ] Save and update memories durably with account isolation and accurate save feedback.
-- [ ] Add memory editing and verify persistence across logout/sign-in.
+- [x] Use the signed-in account name in AI conversations.
+- [x] Save and update memories durably with account isolation and accurate save feedback.
+- [x] Add memory editing and verify persistence across logout/sign-in.
 
 # Legal pages
 - [x] Add public Privacy Policy and Terms of Service pages reflecting current data handling.
