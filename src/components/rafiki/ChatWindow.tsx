@@ -26,6 +26,7 @@ import {
 } from "@/lib/memory";
 import { useSpeechRecognition, speak, cancelSpeech, isSpeechSynthesisSupported } from "@/hooks/use-speech";
 import { accountName } from "@/lib/memory-rules";
+import { safeSourceUrl } from "@/lib/web-search";
 import { supabase } from "@/integrations/supabase/client";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type FileUIPart, type UIMessage } from "ai";
@@ -35,6 +36,7 @@ import {
   Copy,
   Download,
   FileText,
+  Globe,
   Image as ImageIcon,
   Mic,
   MicOff,
@@ -89,6 +91,9 @@ async function extractFileText(file: File): Promise<string> {
 export function ChatWindow({ threadId }: { threadId: string }) {
   const initialMessages = useMemo<UIMessage[]>(() => getThread(threadId)?.messages ?? [], [threadId]);
   const [voiceMode, setVoiceMode] = useState(false);
+  const [webSearch, setWebSearch] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const searchRef = useRef(false);
   const [profile, setProfile] = useState<{ full_name: string | null; username: string | null } | null>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
@@ -115,6 +120,7 @@ export function ChatWindow({ threadId }: { threadId: string }) {
     () =>
       new DefaultChatTransport({
         api: "/api/chat",
+        body: () => ({ webSearch: searchRef.current }),
         headers: async (): Promise<Record<string, string>> => {
           const { data } = await supabase.auth.getSession();
           const token = data.session?.access_token;
@@ -129,10 +135,12 @@ export function ChatWindow({ threadId }: { threadId: string }) {
     messages: initialMessages,
     transport,
     onError: (err) => {
+      setSearching(false);
       console.error("[chat:error]", err);
       toast.error(err.message || "Something went wrong. Please try again.");
     },
     onFinish: ({ message }) => {
+      setSearching(false);
       // Auto-speak assistant reply when voice mode is on
       if (voiceMode && message.role === "assistant") {
         const text = message.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
@@ -141,6 +149,9 @@ export function ChatWindow({ threadId }: { threadId: string }) {
           speak(text);
         }
       }
+    },
+    onData: (part) => {
+      if (part.type === "data-search-status") setSearching(part.data === "searching");
     },
   });
 
@@ -354,6 +365,7 @@ export function ChatWindow({ threadId }: { threadId: string }) {
                 const rawText = m.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
                 const text = m.role === "assistant" ? stripImageToolJson(rawText) : rawText;
                 const files = m.parts.filter((p): p is FileUIPart => p.type === "file");
+                const sources = m.parts.filter((p) => p.type === "source-url" && safeSourceUrl(p.url));
                 return (
                   <Message key={m.id} from={m.role}>
                     {m.role === "assistant" ? (
@@ -364,6 +376,16 @@ export function ChatWindow({ threadId }: { threadId: string }) {
                             {files.length > 0 && <AttachmentList files={files} />}
                             <MessageResponse>{text}</MessageResponse>
                           </MessageContent>
+                          {sources.length > 0 && (
+                            <div className="mt-3 border-t border-border pt-3">
+                              <p className="mb-2 flex items-center gap-1.5 text-xs font-medium text-muted-foreground"><Globe className="size-3.5" /> Sources</p>
+                              <ol className="flex flex-col gap-1.5 text-xs">
+                                {sources.map((source) => source.type === "source-url" && (
+                                  <li key={source.sourceId}><a href={source.url} target="_blank" rel="noopener noreferrer" className="break-words text-primary underline underline-offset-2">{source.title || new URL(source.url).hostname}</a></li>
+                                ))}
+                              </ol>
+                            </div>
+                          )}
                           {text && (
                             <AssistantActions
                               text={text}
@@ -382,11 +404,11 @@ export function ChatWindow({ threadId }: { threadId: string }) {
                   </Message>
                 );
               })}
-              {status === "submitted" && (
+              {(status === "submitted" || (isLoading && !messages.at(-1)?.parts.some((p) => p.type === "text" && p.text))) && (
                 <Message from="assistant">
                   <div className="flex items-center gap-3">
                     <Logo size={28} className="shrink-0" />
-                    <Shimmer>Rafiki is thinking…</Shimmer>
+                    <Shimmer>{searching || (status === "submitted" && webSearch) ? "Searching the web…" : "Rafiki is thinking…"}</Shimmer>
                   </div>
                 </Message>
               )}
@@ -456,12 +478,19 @@ export function ChatWindow({ threadId }: { threadId: string }) {
               }}
               rows={1}
               placeholder="Ask Rafiki"
-              className="flex-1 resize-none bg-transparent px-2 py-2 text-sm outline-none placeholder:text-muted-foreground"
+              className="min-w-0 flex-1 resize-none bg-transparent px-2 py-2 text-sm outline-none placeholder:text-muted-foreground"
               style={{ maxHeight: "120px" }}
               autoFocus
             />
 
             {/* Right: mic, send */}
+            <Button
+              type="button" size="icon" variant={webSearch ? "secondary" : "ghost"}
+              className={`size-9 shrink-0 rounded-full ${webSearch ? "text-primary" : "text-muted-foreground"}`}
+              aria-label="Web search" aria-pressed={webSearch} title={webSearch ? "Web search on" : "Web search off"}
+              disabled={isLoading}
+              onClick={() => { const next = !webSearch; searchRef.current = next; setWebSearch(next); }}
+            ><Globe className="size-4" /></Button>
             <MicInline
               onText={(t) => setInput((prev) => (prev ? prev.trimEnd() + " " + t : t))}
             />

@@ -1,3 +1,14 @@
+# Stage 2: Live web search (current priority)
+- [x] Add an optional web-search control without changing normal chat or image generation.
+- [x] Retrieve live information through authenticated AI requests and show verified source links.
+- [x] Verify a signed-in search end-to-end and preserve source links in conversation history.
+
+# Remaining planned stages (not started)
+- [ ] Stage 1: PWA installation, profile settings, account deletion and final legal review.
+- [ ] Stage 3: Continuous two-way voice conversations.
+- [ ] Stage 4: Conversation search, pinned chats and shared links.
+- [ ] Stage 5: Language teacher, business advisor and study assistant modes.
+
 # Account recognition and persistent memory
 - [x] Use the signed-in account name in AI conversations.
 - [x] Save and update memories durably with account isolation and accurate save feedback.
