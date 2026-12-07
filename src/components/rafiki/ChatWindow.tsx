@@ -327,11 +327,16 @@ export function ChatWindow({ threadId }: { threadId: string }) {
       const video = document.createElement("video");
       video.srcObject = stream;
       video.muted = true;
+      video.playsInline = true;
       await video.play();
-      // Give the frame a moment to arrive
-      await new Promise((r) => setTimeout(r, 250));
-      const w = video.videoWidth || 1280;
-      const h = video.videoHeight || 720;
+      // Wait until a real frame with dimensions arrives (avoids blank captures)
+      for (let i = 0; i < 40 && (!video.videoWidth || video.readyState < 2); i++) {
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      await new Promise((r) => setTimeout(r, 300));
+      const scale = Math.min(1, 1600 / (video.videoWidth || 1280));
+      const w = Math.round((video.videoWidth || 1280) * scale);
+      const h = Math.round((video.videoHeight || 720) * scale);
       const canvas = document.createElement("canvas");
       canvas.width = w;
       canvas.height = h;
@@ -339,11 +344,17 @@ export function ChatWindow({ threadId }: { threadId: string }) {
       if (!ctx) throw new Error("Canvas not available");
       ctx.drawImage(video, 0, 0, w, h);
       const blob: Blob = await new Promise((resolve, reject) =>
-        canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Capture failed"))), "image/png"),
+        canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Capture failed"))), "image/jpeg", 0.85),
       );
-      const file = new File([blob], `screen-${Date.now()}.png`, { type: "image/png" });
-      setPendingFiles((prev) => [...prev, file].slice(0, 4));
-      toast.success("Screen captured — add a question and send.");
+      stream.getTracks().forEach((t) => t.stop());
+      stream = null;
+      const file = new File([blob], `screen-${Date.now()}.jpg`, { type: "image/jpeg" });
+      // Send the screenshot straight to Rafiki so it can see and explain it
+      const question = input.trim() || "Angalia skrini yangu na unieleze unachokiona. / Look at my screen and explain what you see.";
+      setInput("");
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      await sendMessage({ text: question, files: dt.files });
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Failed";
       if (!/dismissed|denied|aborted/i.test(msg)) toast.error(`Screen share failed: ${msg}`);
