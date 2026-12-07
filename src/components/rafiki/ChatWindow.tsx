@@ -356,13 +356,19 @@ export function ChatWindow({ threadId }: { threadId: string }) {
   };
 
   const shareScreen = async () => {
-    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getDisplayMedia) {
-      toast.error("Screen sharing isn't supported on this device or browser.");
+    if (screenRef.current) { stopScreen(); return; }
+    const md = typeof navigator !== "undefined" ? navigator.mediaDevices : undefined;
+    // Phone browsers can't share the screen; fall back to a live camera view.
+    const canShare = !!md?.getDisplayMedia;
+    if (!canShare && !md?.getUserMedia) {
+      toast.error("Kifaa hiki hakiruhusu kushare skrini wala kamera. Tuma picha ya skrini (screenshot) kupitia Gallery.");
       return;
     }
-    if (screenRef.current) { stopScreen(); return; }
     try {
-      const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+      const stream = canShare
+        ? await md!.getDisplayMedia({ video: true, audio: false })
+        : await md!.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+      if (!canShare) toast.info("Simu haziruhusu kushare skrini kwenye kivinjari — Rafiki ataona kupitia kamera badala yake. Kwa skrini ya simu, tuma screenshot kupitia Gallery.");
       const video = document.createElement("video");
       video.srcObject = stream;
       video.muted = true;
