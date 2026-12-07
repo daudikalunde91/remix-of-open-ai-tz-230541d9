@@ -214,7 +214,7 @@ export function ChatWindow({ threadId }: { threadId: string }) {
   const [savingMemory, setSavingMemory] = useState(false);
   const submit = async () => {
     const text = input.trim();
-    if ((!text && pendingFiles.length === 0) || isLoading || savingMemory) return;
+    if ((!text && pendingFiles.length === 0 && !screenRef.current) || isLoading || savingMemory) return;
     if (typeof navigator !== "undefined" && !navigator.onLine) {
       toast.error("Please check your internet connection.");
       return;
@@ -232,7 +232,7 @@ export function ChatWindow({ threadId }: { threadId: string }) {
       return;
     } finally { setSavingMemory(false); }
     // Auto-detect image requests in any language (e.g. "tengeneza picha ya...", "draw a logo of...")
-    if (text && pendingFiles.length === 0) {
+    if (text && pendingFiles.length === 0 && !screenRef.current) {
       const imgMatch = text.match(IMAGE_INTENT_RE);
       if (imgMatch) {
         setInput("");
@@ -263,11 +263,15 @@ export function ChatWindow({ threadId }: { threadId: string }) {
         toast.error(`${f.name}: this file type isn't supported yet.`);
       }
     }
+    if (screenRef.current) {
+      const frame = await captureScreenFrame();
+      if (frame) attachFiles.push(frame);
+    }
     const dt = new DataTransfer();
     attachFiles.forEach((f) => dt.items.add(f));
     const finalText =
       (text + docText).trim() ||
-      (attachFiles.length > 0 ? "Please read the attached file(s) and tell me what's in them." : "");
+      (screenRef.current ? "Angalia skrini yangu sasa na unieleze unachokiona." : attachFiles.length > 0 ? "Please read the attached file(s) and tell me what's in them." : "");
     if (!finalText && attachFiles.length === 0) return;
     await sendMessage({
       text: finalText,
@@ -316,50 +320,61 @@ export function ChatWindow({ threadId }: { threadId: string }) {
     }
   };
 
+  // Live screen sharing: the stream stays open, and every message sent while
+  // sharing carries the current frame, so Rafiki sees where you navigated.
+  const screenRef = useRef<{ stream: MediaStream; video: HTMLVideoElement } | null>(null);
+  const [screenLive, setScreenLive] = useState(false);
+  const previewRef = useRef<HTMLVideoElement | null>(null);
+
+  const stopScreen = () => {
+    screenRef.current?.stream.getTracks().forEach((t) => t.stop());
+    screenRef.current = null;
+    setScreenLive(false);
+  };
+  useEffect(() => () => screenRef.current?.stream.getTracks().forEach((t) => t.stop()), []);
+  useEffect(() => {
+    if (previewRef.current) previewRef.current.srcObject = screenLive ? screenRef.current?.stream ?? null : null;
+  }, [screenLive]);
+
+  const captureScreenFrame = async (): Promise<File | null> => {
+    const cur = screenRef.current;
+    if (!cur) return null;
+    const { video } = cur;
+    for (let i = 0; i < 40 && (!video.videoWidth || video.readyState < 2); i++) {
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    if (!video.videoWidth) return null;
+    const scale = Math.min(1, 1600 / video.videoWidth);
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(video.videoWidth * scale);
+    canvas.height = Math.round(video.videoHeight * scale);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.85));
+    return blob ? new File([blob], `screen-${Date.now()}.jpg`, { type: "image/jpeg" }) : null;
+  };
+
   const shareScreen = async () => {
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.getDisplayMedia) {
       toast.error("Screen sharing isn't supported on this device or browser.");
       return;
     }
-    let stream: MediaStream | null = null;
+    if (screenRef.current) { stopScreen(); return; }
     try {
-      stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+      const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
       const video = document.createElement("video");
       video.srcObject = stream;
       video.muted = true;
       video.playsInline = true;
       await video.play();
-      // Wait until a real frame with dimensions arrives (avoids blank captures)
-      for (let i = 0; i < 40 && (!video.videoWidth || video.readyState < 2); i++) {
-        await new Promise((r) => setTimeout(r, 50));
-      }
-      await new Promise((r) => setTimeout(r, 300));
-      const scale = Math.min(1, 1600 / (video.videoWidth || 1280));
-      const w = Math.round((video.videoWidth || 1280) * scale);
-      const h = Math.round((video.videoHeight || 720) * scale);
-      const canvas = document.createElement("canvas");
-      canvas.width = w;
-      canvas.height = h;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) throw new Error("Canvas not available");
-      ctx.drawImage(video, 0, 0, w, h);
-      const blob: Blob = await new Promise((resolve, reject) =>
-        canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Capture failed"))), "image/jpeg", 0.85),
-      );
-      stream.getTracks().forEach((t) => t.stop());
-      stream = null;
-      const file = new File([blob], `screen-${Date.now()}.jpg`, { type: "image/jpeg" });
-      // Send the screenshot straight to Rafiki so it can see and explain it
-      const question = input.trim() || "Angalia skrini yangu na unieleze unachokiona. / Look at my screen and explain what you see.";
-      setInput("");
-      const dt = new DataTransfer();
-      dt.items.add(file);
-      await sendMessage({ text: question, files: dt.files });
+      screenRef.current = { stream, video };
+      stream.getVideoTracks()[0]?.addEventListener("ended", stopScreen);
+      setScreenLive(true);
+      toast.success("Rafiki anaona skrini yako sasa — uliza chochote unapozunguka.");
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Failed";
-      if (!/dismissed|denied|aborted/i.test(msg)) toast.error(`Screen share failed: ${msg}`);
-    } finally {
-      stream?.getTracks().forEach((t) => t.stop());
+      if (!/dismissed|denied|aborted|permission/i.test(msg)) toast.error(`Screen share failed: ${msg}`);
     }
   };
 
@@ -442,6 +457,16 @@ export function ChatWindow({ threadId }: { threadId: string }) {
 
       <div className="border-t border-border bg-background/80 backdrop-blur">
         <div className="mx-auto w-full max-w-3xl px-4 py-4">
+          {screenLive && (
+            <div className="mb-2 flex items-center gap-3 rounded-2xl border border-primary/40 bg-primary/10 p-2">
+              <video ref={previewRef} autoPlay muted playsInline className="h-12 w-20 shrink-0 rounded-md bg-black object-cover" />
+              <div className="min-w-0 flex-1 text-xs">
+                <p className="font-medium text-foreground"><span className="mr-1 inline-block h-2 w-2 animate-pulse rounded-full bg-red-500" />Live screen</p>
+                <p className="truncate text-muted-foreground">Rafiki anaona skrini yako kila unapotuma ujumbe</p>
+              </div>
+              <button type="button" onClick={stopScreen} className="shrink-0 rounded-full border px-3 py-1 text-xs hover:bg-muted">Stop</button>
+            </div>
+          )}
           {pendingFiles.length > 0 && (
             <div className="mb-2 flex flex-wrap gap-2">
               {pendingFiles.map((f, i) => (
@@ -478,7 +503,7 @@ export function ChatWindow({ threadId }: { threadId: string }) {
                   <FileText className="mr-2 size-4" /> Files
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={shareScreen} className="cursor-pointer focus:bg-zinc-800">
-                  <MonitorUp className="mr-2 size-4" /> Share screen
+                  <MonitorUp className="mr-2 size-4" /> {screenLive ? "Stop sharing" : "Share screen"}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
