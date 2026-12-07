@@ -3,4 +3,4 @@
 - Describe only verified data handling in legal documents; mark unconfirmed contact and legal details as pending rather than inventing them.
 - Treat account-scoped cloud memory rows as authoritative and acknowledge changes only after successful writes; this preserves memories across logout without false save feedback.
 - Resolve chat identity from the verified account profile or name metadata, never from an email address; this recognizes users without inventing names.
-- Keep optional web research in a server-only module using the Gateway SDK, then ground the existing chat model with its notes and verified source parts; this preserves normal chat behavior and avoids sending account memories to search.
+- Keep optional web research in a server-only module using the Gateway SDK, then ground the existing chat model with its notes and verified source parts; this preserves normal chat behavior and avoids sending account memories to search.- Assistant quizzes are a fenced `quiz` JSON block parsed by src/lib/quiz.ts and rendered by QuizCard; keeps quizzes interactive without a new endpoint.

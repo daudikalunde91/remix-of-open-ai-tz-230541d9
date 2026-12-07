@@ -20,3 +20,7 @@
 - [x] Apply required package security update.
 - [x] Owner supplied verified contact email and phone; added to legal pages and Rafiki's identity rules.
 - [ ] Owner/legal must still confirm provider retention practices, account-deletion process, governing law and age requirements before store submission.
+
+# Auto web search and quizzes
+- [x] Search the web automatically for live-information questions; 🌐 still forces search.
+- [x] Interactive multiple-choice quizzes with optional countdown timer and scoring.

@@ -4,7 +4,7 @@ import { convertToModelMessages, createUIMessageStream, createUIMessageStreamRes
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { accountName } from "@/lib/memory-rules";
-import { searchQuestion } from "@/lib/web-search";
+import { needsWebSearch, searchQuestion } from "@/lib/web-search";
 
 const SYSTEM_PROMPT = `You are Rafiki — a warm, loyal AI friend. Talk like a close, caring friend who's genuinely happy to help. Use natural emojis sprinkled in 😊✨🙌 (don't overdo it) to feel human and warm.
 
@@ -25,6 +25,11 @@ const SYSTEM_PROMPT = `You are Rafiki — a warm, loyal AI friend. Talk like a c
 - You do NOT generate images yourself. The app has a separate built-in image generator that handles image requests automatically.
 - NEVER output tool-call JSON, function calls, or code like {"action": "dalle.text2im", ...} or any "action"/"action_input" blobs. Never pretend to call an image tool.
 - If the user asks for an image and no image is attached to your reply, just answer warmly in one short sentence, e.g. "Naitengeneza picha yako sasa hivi! 🎨" or "Creating your image now! 🎨" — the app will show the image.
+
+## QUIZZES AND EXAMS
+- When the user asks you to create a quiz, test, exam or questions to answer (e.g. "nitungie mtihani", "make me a quiz"), reply with one short intro sentence, then ONE fenced code block with language \`quiz\` containing only JSON:
+  {"title": string, "timerMinutes": number (ONLY if the user asked for a timer/time limit), "questions": [{"question": string, "options": [string, ...], "answer": index of correct option starting at 0, "explanation": string}]}
+- Use multiple-choice questions (usually 4 options), default 5 questions unless the user asks for a number (max 30). Write in the user's language. Don't reveal answers outside the JSON.
 
 ## LANGUAGE
 - Detect the user's language and reply in that same language (Swahili, English, French, Arabic, Spanish, etc.). Mirror mixed languages.
@@ -102,8 +107,9 @@ export const Route = createFileRoute("/api/chat")({
           JSON.stringify({ accountName: name, memories: (memoryResult.data ?? []).map((m) => m.content) });
 
         try {
-          if (body.webSearch === true) {
-            const question = searchQuestion(messages as UIMessage[]);
+          const latestQuestion = searchQuestion(messages as UIMessage[]);
+          if (body.webSearch === true || needsWebSearch(latestQuestion)) {
+            const question = latestQuestion;
             if (!question) return new Response("Write a question to search the web.", { status: 400 });
             const { researchWeb, webSearchError } = await import("@/lib/web-search.server");
             return createUIMessageStreamResponse({ stream: createUIMessageStream({

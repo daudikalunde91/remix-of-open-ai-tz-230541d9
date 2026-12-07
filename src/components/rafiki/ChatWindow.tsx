@@ -29,6 +29,8 @@ import { accountName } from "@/lib/memory-rules";
 import { safeSourceUrl } from "@/lib/web-search";
 import { supabase } from "@/integrations/supabase/client";
 import { useChat } from "@ai-sdk/react";
+import { extractQuiz } from "@/lib/quiz";
+import { QuizCard } from "./QuizCard";
 import { DefaultChatTransport, type FileUIPart, type UIMessage } from "ai";
 import {
   Camera,
@@ -374,7 +376,15 @@ export function ChatWindow({ threadId }: { threadId: string }) {
                         <div className="flex min-w-0 flex-1 flex-col">
                           <MessageContent className="rafiki-markdown prose prose-sm prose-neutral dark:prose-invert max-w-none">
                             {files.length > 0 && <AttachmentList files={files} />}
-                            <MessageResponse>{text}</MessageResponse>
+                            {(() => {
+                              const qz = extractQuiz(text);
+                              return (<>
+                                {qz.before.trim() && <MessageResponse>{qz.before}</MessageResponse>}
+                                {qz.quiz && <QuizCard quiz={qz.quiz} />}
+                                {qz.pending && <p className="text-sm text-muted-foreground">Preparing quiz…</p>}
+                                {qz.after.trim() && <MessageResponse>{qz.after}</MessageResponse>}
+                              </>);
+                            })()}
                           </MessageContent>
                           {sources.length > 0 && (
                             <div className="mt-3 border-t border-border pt-3">
