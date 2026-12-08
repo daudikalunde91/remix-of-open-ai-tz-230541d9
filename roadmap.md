@@ -28,3 +28,9 @@
 # Mobile screen sharing
 - [x] Remove automatic camera substitution and explain unsupported browser screen capture accurately.
 - [ ] Live phone-screen sharing: blocked on a native Android/iOS app with OS screen-capture integration; unavailable through current mobile-browser capture APIs.
+
+# Voice integration
+- [ ] Replace browser narration with four selectable AI voices.
+- [ ] Replace browser speech recognition with device microphone recording and AI transcription.
+- [ ] Add authenticated real-time two-way voice calls with interruption, mute and End call.
+- [ ] Verify audio requests, call startup/cleanup and mobile controls; disclose any unverified live media.
