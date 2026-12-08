@@ -27,6 +27,7 @@ import {
 import { useSpeechRecognition, speak, cancelSpeech, isSpeechSynthesisSupported } from "@/hooks/use-speech";
 import { accountName } from "@/lib/memory-rules";
 import { safeSourceUrl } from "@/lib/web-search";
+import { requestScreenStream } from "@/lib/screen-share";
 import { supabase } from "@/integrations/supabase/client";
 import { useChat } from "@ai-sdk/react";
 import { extractQuiz } from "@/lib/quiz";
@@ -358,17 +359,9 @@ export function ChatWindow({ threadId }: { threadId: string }) {
   const shareScreen = async () => {
     if (screenRef.current) { stopScreen(); return; }
     const md = typeof navigator !== "undefined" ? navigator.mediaDevices : undefined;
-    // Phone browsers can't share the screen; fall back to a live camera view.
-    const canShare = !!md?.getDisplayMedia;
-    if (!canShare && !md?.getUserMedia) {
-      toast.error("Kifaa hiki hakiruhusu kushare skrini wala kamera. Tuma picha ya skrini (screenshot) kupitia Gallery.");
-      return;
-    }
+    let stream: MediaStream | null = null;
     try {
-      const stream = canShare
-        ? await md!.getDisplayMedia({ video: true, audio: false })
-        : await md!.getUserMedia({ video: { facingMode: "environment" }, audio: false });
-      if (!canShare) toast.info("Simu haziruhusu kushare skrini kwenye kivinjari — Rafiki ataona kupitia kamera badala yake. Kwa skrini ya simu, tuma screenshot kupitia Gallery.");
+      stream = await requestScreenStream(md);
       const video = document.createElement("video");
       video.srcObject = stream;
       video.muted = true;
@@ -377,10 +370,11 @@ export function ChatWindow({ threadId }: { threadId: string }) {
       screenRef.current = { stream, video };
       stream.getVideoTracks()[0]?.addEventListener("ended", stopScreen);
       setScreenLive(true);
-      toast.success("Rafiki anaona skrini yako sasa — uliza chochote unapozunguka.");
+      toast.success("Skrini inashirikiwa; Rafiki ataiona unapotuma ujumbe.");
     } catch (err) {
+      stream?.getTracks().forEach((track) => track.stop());
       const msg = err instanceof Error ? err.message : "Failed";
-      if (!/dismissed|denied|aborted|permission/i.test(msg)) toast.error(`Screen share failed: ${msg}`);
+      if (!/dismissed|denied|aborted|permission/i.test(msg)) toast.error(msg, { duration: 10000 });
     }
   };
 
@@ -465,12 +459,12 @@ export function ChatWindow({ threadId }: { threadId: string }) {
         <div className="mx-auto w-full max-w-3xl px-4 py-4">
           {screenLive && (
             <div className="mb-2 flex items-center gap-3 rounded-2xl border border-primary/40 bg-primary/10 p-2">
-              <video ref={previewRef} autoPlay muted playsInline className="h-12 w-20 shrink-0 rounded-md bg-black object-cover" />
+              <video ref={previewRef} autoPlay muted playsInline className="h-12 w-20 shrink-0 rounded-md bg-muted object-cover" />
               <div className="min-w-0 flex-1 text-xs">
-                <p className="font-medium text-foreground"><span className="mr-1 inline-block h-2 w-2 animate-pulse rounded-full bg-red-500" />Live screen</p>
+                <p className="font-medium text-foreground"><span className="mr-1 inline-block h-2 w-2 animate-pulse rounded-full bg-destructive" />Live screen</p>
                 <p className="truncate text-muted-foreground">Rafiki anaona skrini yako kila unapotuma ujumbe</p>
               </div>
-              <button type="button" onClick={stopScreen} className="shrink-0 rounded-full border px-3 py-1 text-xs hover:bg-muted">Stop</button>
+              <Button type="button" onClick={stopScreen} variant="outline" size="sm" className="shrink-0">Stop</Button>
             </div>
           )}
           {pendingFiles.length > 0 && (

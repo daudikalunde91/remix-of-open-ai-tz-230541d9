@@ -1,4 +1,5 @@
 # Project conventions
+- Screen capture must never fall back to camera capture; unsupported browsers get a truthful limitation message to preserve source consent.
 - Keep legal documents in public leaf routes using a shared document layout so visitors can read them without signing in.
 - Describe only verified data handling in legal documents; mark unconfirmed contact and legal details as pending rather than inventing them.
 - Treat account-scoped cloud memory rows as authoritative and acknowledge changes only after successful writes; this preserves memories across logout without false save feedback.

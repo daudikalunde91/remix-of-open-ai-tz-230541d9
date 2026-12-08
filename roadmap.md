@@ -24,3 +24,7 @@
 # Auto web search and quizzes
 - [x] Search the web automatically for live-information questions; 🌐 still forces search.
 - [x] Interactive multiple-choice quizzes with optional countdown timer and scoring.
+
+# Mobile screen sharing
+- [x] Remove automatic camera substitution and explain unsupported browser screen capture accurately.
+- [ ] Live phone-screen sharing: blocked on a native Android/iOS app with OS screen-capture integration; unavailable through current mobile-browser capture APIs.
