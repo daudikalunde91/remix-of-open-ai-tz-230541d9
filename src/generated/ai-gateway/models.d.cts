@@ -1,5 +1,89 @@
-import "@lovable.dev/ai-gateway";
+/* oxlint-disable unicorn/no-abusive-eslint-disable */
+/* oxlint-disable */
+/* eslint-disable */
+export type { GeneratedModelsBySurface } from "@lovable.dev/ai-gateway";
 
+/* MIT License
+
+Copyright (c) 2026 Elevenlabs.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE. */
+declare namespace ModelContract_4cfdd16047d6c08e {
+export type paths = Record<string, never>;
+export type webhooks = Record<string, never>;
+export interface components {
+    schemas: {
+        AudioResponse: Blob;
+        Request_EffectsSpecInput: {
+            background_noise_id?: string | null;
+            distance?: number | null;
+            environment_id?: string | null;
+            filter_preset_id?: string | null;
+            pan?: number | null;
+            seed?: number | null;
+            send_level?: number | null;
+        } & {
+            [key: string]: unknown;
+        };
+        Request_PronunciationDictionaryVersionLocator: {
+            pronunciation_dictionary_id: string;
+            version_id?: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        Request_VoiceSettings: {
+            similarity_boost?: number | null;
+            speed?: number | null;
+            stability?: number | null;
+            style?: number | null;
+            use_speaker_boost?: boolean | null;
+        } & {
+            [key: string]: unknown;
+        };
+        SpeechRequest: {
+            apply_language_text_normalization?: boolean;
+            apply_text_normalization?: "auto" | "on" | "off";
+            audio_effects?: components["schemas"]["Request_EffectsSpecInput"] | null;
+            language_code?: ("af" | "ar" | "as" | "az" | "be" | "bg" | "bn" | "bs" | "ca" | "ceb" | "cs" | "cy" | "da" | "de" | "el" | "en" | "es" | "et" | "fa" | "fi" | "fil" | "fr" | "ga" | "gl" | "gu" | "ha" | "he" | "hi" | "hr" | "hu" | "hy" | "id" | "is" | "it" | "ja" | "jv" | "ka" | "kk" | "kn" | "ko" | "ky" | "lb" | "ln" | "lt" | "lv" | "mk" | "ml" | "mr" | "ms" | "ne" | "nl" | "no" | "ny" | "pa" | "pl" | "ps" | "pt" | "ro" | "ru" | "sd" | "sk" | "sl" | "so" | "sr" | "sv" | "sw" | "ta" | "te" | "th" | "tr" | "uk" | "ur" | "vi" | "zh") | null;
+            model: "elevenlabs/eleven_v3";
+            output_format?: ("mp3_22050_32" | "mp3_24000_48" | "mp3_44100_32" | "mp3_44100_64" | "mp3_44100_96" | "mp3_44100_128" | "mp3_44100_192" | "pcm_8000" | "pcm_16000" | "pcm_22050" | "pcm_24000" | "pcm_32000" | "pcm_44100" | "pcm_48000" | "ulaw_8000" | "alaw_8000" | "opus_48000_32" | "opus_48000_64" | "opus_48000_96" | "opus_48000_128" | "opus_48000_192") | null;
+            pronunciation_dictionary_locators?: components["schemas"]["Request_PronunciationDictionaryVersionLocator"][] | null;
+            seed?: number | null;
+            stream_format?: "audio" | null;
+            text: string;
+            use_pvc_as_ivc?: boolean;
+            voice_id: "hpp4J3VqNfWAUOO0d1Us" | "gOupLcAkjEnguROwi4oS" | "OZ0L6eISlOejga3XjDFt" | "WQP7cQUF5aAS6Axh5yaa" | "jSuBIjxMKhqIfb0wCK1F" | "6WwXjDDEMyNmFG95zycZ" | "5OSluWlAJntR1KG2pWaB" | "dvbL7qkNGZY1IqPGZAjM" | "10NkTYmU7tSz3Kkl3Lex" | "ktkP7Nsj67dw2zcplQYt" | "BFd5oBc2DDna33pSi4Gf" | "QtY3JBOUKEB5xzrRfOKc" | "7QN34D2r3hCNwbOYIeK0" | "g7LVvkPWALzPxOQbF6OE" | "l7kNoIfnJKPg7779LI2t" | "AaOhDHYJ1XLZk74lXhdE" | "8dEUmyPMdDdK91vboYih" | "fnYMz3F5gMEDGMWcH1ex" | "22N9cF8z0o7y23njdyaY" | "FrS6cKLB1wg4WYgPa9GW" | "YX3sKAzF8vRYXlehXyAf" | "Dh68koMHNSYl8A1jH9Je";
+            voice_settings?: components["schemas"]["Request_VoiceSettings"] | null;
+        } & {
+            [key: string]: unknown;
+        };
+    };
+    responses: never;
+    parameters: never;
+    requestBodies: never;
+    headers: never;
+    pathItems: never;
+}
+export type $defs = Record<string, never>;
+export type operations = Record<string, never>;
+
+}
 /* The MIT License
 
 Copyright (c) OpenAI (https://openai.com)
@@ -32,7 +116,6 @@ export interface components {
         };
         GatewayHeartbeatRequest: {
             event_id?: string | null;
-            
             type: "gateway.heartbeat";
         };
         GatewayLiveAudio: {
@@ -46,14 +129,11 @@ export interface components {
             delegation?: components["schemas"]["GatewayClientDelegation"] | null;
             input?: components["schemas"]["LiveInitialItem"][] | null;
             instructions?: string | null;
-            
             model: "openai/gpt-live-1.1";
-            
             store?: false;
         };
         GatewayLiveTransport: {
             sdp: string;
-            
             type: "webrtc";
         };
         GatewayLiveUpdateSession: {
@@ -63,7 +143,6 @@ export interface components {
             content: string;
             delegation_id: string | null;
             event_id?: string | null;
-            
             type: "session.commentary.append";
         };
         LiveEvent: components["schemas"]["Output_LiveServerEvent"] | components["schemas"]["LiveSessionCreated"] | components["schemas"]["LiveHeartbeatAcknowledged"] | components["schemas"]["LiveSessionIdle"] | components["schemas"]["LiveSessionResumed"] | components["schemas"]["LiveSessionClosing"] | components["schemas"]["LiveGatewayError"];
@@ -78,85 +157,68 @@ export interface components {
                 param?: unknown;
                 type?: string;
             };
-            
             type: "gateway.error";
         };
         LiveHeartbeatAcknowledged: {
-            
             type: "gateway.heartbeat.ack";
         };
         LiveInitialAssistantMessageItemParam: {
             content: (components["schemas"]["LiveInitialTextContentPartParam"] | components["schemas"]["LiveInitialOutputTextContentPartParam"])[] | string;
             id?: string | null;
-            
             role: "assistant";
             status?: components["schemas"]["LiveInitialMessageStatus"] | null;
-            
             type?: "message";
         };
         LiveInitialDeveloperMessageItemParam: {
             content: components["schemas"]["LiveInitialInputTextContentPartParam"][] | string;
             id?: string | null;
-            
             role: "developer";
             status?: components["schemas"]["LiveInitialMessageStatus"] | null;
-            
             type?: "message";
         };
         LiveInitialInputTextContentPartParam: {
             text: string;
-            
             type: "input_text";
         };
         LiveInitialItem: components["schemas"]["LiveInitialDeveloperMessageItemParam"] | components["schemas"]["LiveInitialUserMessageItemParam"] | components["schemas"]["LiveInitialAssistantMessageItemParam"];
-        
         LiveInitialMessageStatus: "incomplete" | "completed";
         LiveInitialOutputTextContentPartParam: {
             text: string;
-            
             type: "output_text";
         };
         LiveInitialTextContentPartParam: {
             text: string;
-            
             type: "text";
         };
         LiveInitialUserMessageItemParam: {
             content: components["schemas"]["LiveInitialInputTextContentPartParam"][] | string;
             id?: string | null;
-            
             role: "user";
             status?: components["schemas"]["LiveInitialMessageStatus"] | null;
-            
             type?: "message";
         };
         LiveInputAudioMuteParam: {
             event_id?: string | null;
-            
             type: "session.input_audio.mute";
         };
         LiveInputAudioUnmuteParam: {
             event_id?: string | null;
-            
             type: "session.input_audio.unmute";
         };
         LiveInstructionsAppendParam: {
             content: string;
             delegation_id: string | null;
             event_id?: string | null;
-            
             type: "session.instructions.append";
         };
         LiveRequest: components["schemas"]["LiveStartRequest"] | components["schemas"]["LiveUpdateRequest"] | components["schemas"]["LiveInstructionsAppendParam"] | components["schemas"]["LiveThinkingAppendParam"] | components["schemas"]["LiveCommentaryAppendParam"] | components["schemas"]["LiveInputAudioMuteParam"] | components["schemas"]["LiveInputAudioUnmuteParam"] | components["schemas"]["LiveSessionCloseParam"] | components["schemas"]["GatewayHeartbeatRequest"];
         LiveResponse: components["schemas"]["LiveSessionCreated"];
         LiveSessionCloseParam: {
             event_id?: string | null;
-            
             type: "session.close";
         };
         LiveSessionClosing: {
             reason: string;
-            
             type: "gateway.session.closing";
         };
         LiveSessionCreated: {
@@ -164,44 +226,34 @@ export interface components {
                 id: string;
             };
             transport: components["schemas"]["Output_LiveWebRTCTransport"];
-            
             type: "gateway.session.created";
         };
-        
         LiveSessionIdle: {
-            
             closes_in_seconds: number;
-            
             idle_seconds: number;
-            
             type: "gateway.session.idle";
         };
-        
         LiveSessionResumed: {
             session: {
                 id: string;
             };
-            
             type: "gateway.session.resumed";
         };
         LiveStartRequest: {
             event_id?: string | null;
             session: components["schemas"]["GatewayLiveSession"];
             transport: components["schemas"]["GatewayLiveTransport"];
-            
             type: "session.start";
         };
         LiveThinkingAppendParam: {
             content: string;
             delegation_id: string | null;
             event_id?: string | null;
-            
             type: "session.thinking.append";
         };
         LiveUpdateRequest: {
             event_id?: string | null;
             session: components["schemas"]["GatewayLiveUpdateSession"];
-            
             type: "session.update";
         };
         Output_LiveAllowedServerEventParam: {
@@ -213,7 +265,6 @@ export interface components {
             data_channel: components["schemas"]["Output_LiveDataChannelConfigParam"];
         };
         Output_LiveClientDelegationParam: {
-            
             type: "client";
         };
         Output_LiveCommentaryAppended: {
@@ -221,7 +272,6 @@ export interface components {
             end_ms: number;
             event_id: string;
             start_ms: number;
-            
             type: "session.commentary.appended";
         };
         Output_LiveContextWindowUsage: {
@@ -239,14 +289,12 @@ export interface components {
             delegation: components["schemas"]["Output_LiveDelegationItem"];
             event_id: string;
             offset_ms: number;
-            
             type: "session.delegation.created";
         };
         Output_LiveDelegationItem: {
             id: string;
             response_id?: string;
             target: "client" | "responses";
-            
             type: "delegation";
         };
         Output_LiveDelegationReasoningInputParam: {
@@ -260,12 +308,10 @@ export interface components {
             client_event_id?: string;
             error: components["schemas"]["Output_LiveLiveError"];
             event_id: string;
-            
             type: "error";
         };
         Output_LiveFunctionToolChoiceParam: {
             name: string;
-            
             type: "function";
         };
         Output_LiveFunctionToolInputParam: {
@@ -275,7 +321,6 @@ export interface components {
                 [key: string]: unknown;
             } | null;
             strict?: boolean | null;
-            
             type: "function";
         };
         Output_LiveInfoEvent: {
@@ -283,38 +328,30 @@ export interface components {
             code: string;
             event_id: string;
             message: string;
-            
             type: "info";
         };
         Output_LiveInitialAssistantMessageItemParam: {
             content: (components["schemas"]["Output_LiveInitialTextContentPartParam"] | components["schemas"]["Output_LiveInitialOutputTextContentPartParam"])[];
             id?: string | null;
-            
             role: "assistant";
             status?: components["schemas"]["Output_LiveInitialMessageStatus"] | null;
-            
             type?: "message";
         };
         Output_LiveInitialDeveloperMessageItemParam: {
             content: components["schemas"]["Output_LiveInitialInputTextContentPartParam"][];
             id?: string | null;
-            
             role: "developer";
             status?: components["schemas"]["Output_LiveInitialMessageStatus"] | null;
-            
             type?: "message";
         };
         Output_LiveInitialInputTextContentPartParam: {
             text: string;
-            
             type?: "input_text";
         };
         Output_LiveInitialItem: components["schemas"]["Output_LiveInitialDeveloperMessageItemParam"] | components["schemas"]["Output_LiveInitialUserMessageItemParam"] | components["schemas"]["Output_LiveInitialAssistantMessageItemParam"];
-        
         Output_LiveInitialMessageStatus: "incomplete" | "completed";
         Output_LiveInitialOutputTextContentPartParam: {
             text: string;
-            
             type: "output_text";
         };
         Output_LiveInitialSessionAudioOutputParam: {
@@ -326,33 +363,27 @@ export interface components {
         };
         Output_LiveInitialTextContentPartParam: {
             text: string;
-            
             type?: "text";
         };
         Output_LiveInitialUserMessageItemParam: {
             content: components["schemas"]["Output_LiveInitialInputTextContentPartParam"][];
             id?: string | null;
-            
             role: "user";
             status?: components["schemas"]["Output_LiveInitialMessageStatus"] | null;
-            
             type?: "message";
         };
         Output_LiveInputAudioAppend: {
             audio: string;
-            
             type: "session.input_audio.append";
         };
         Output_LiveInputAudioMuted: {
             client_event_id?: string;
             event_id: string;
-            
             type: "session.input_audio.muted";
         };
         Output_LiveInputAudioUnmuted: {
             client_event_id?: string;
             event_id: string;
-            
             type: "session.input_audio.unmuted";
         };
         Output_LiveInputTranscriptDelta: {
@@ -361,7 +392,6 @@ export interface components {
             end_ms: number;
             event_id: string;
             start_ms: number;
-            
             type: "session.input_transcript.delta";
         };
         Output_LiveInstructionsAppended: {
@@ -369,7 +399,6 @@ export interface components {
             end_ms: number;
             event_id: string;
             start_ms: number;
-            
             type: "session.instructions.appended";
         };
         Output_LiveLiveError: {
@@ -382,14 +411,12 @@ export interface components {
         Output_LiveMCPToolChoiceParam: {
             name: string;
             server_label: string;
-            
             type: "mcp";
         };
         Output_LiveOutputAudioDelta: {
             delta: string;
             end_ms?: number;
             start_ms?: number;
-            
             type: "session.output_audio.delta";
         };
         Output_LiveOutputTranscriptDelta: {
@@ -398,12 +425,9 @@ export interface components {
             end_ms: number;
             event_id: string;
             start_ms: number;
-            
             type: "session.output_transcript.delta";
         };
-        
         Output_LiveReasoningEffort: "none" | "minimal" | "low" | "medium" | "high" | "xhigh";
-        
         Output_LiveReasoningSummary: "concise" | "detailed" | "auto";
         Output_LiveResponseEvent: {
             client_event_id?: string;
@@ -412,12 +436,10 @@ export interface components {
                 [key: string]: unknown;
             };
             event_id: string;
-            
             type: "response.event";
         };
         Output_LiveResponsesDelegationParam: {
             responses: components["schemas"]["Output_LiveResponsesDelegationSettingsInputParam"];
-            
             type: "responses";
         };
         Output_LiveResponsesDelegationSettingsInputParam: {
@@ -431,24 +453,19 @@ export interface components {
             tool_choice?: components["schemas"]["Output_LiveToolChoiceEnum"] | components["schemas"]["Output_LiveFunctionToolChoiceParam"] | components["schemas"]["Output_LiveMCPToolChoiceParam"];
             tools?: (components["schemas"]["Output_LiveFunctionToolInputParam"] | components["schemas"]["Output_LiveWebSearchToolInputParam"])[];
         };
-        
         Output_LiveResponsesServiceTier: "auto" | "default" | "fast_tier_temp_pilot" | "flex" | "priority" | "ultrafast";
         Output_LiveServerEvent: components["schemas"]["Output_LiveServerEvent-2"];
         "Output_LiveServerEvent-2": components["schemas"]["Output_LiveSessionStarted"] | components["schemas"]["Output_LiveSessionUpdated"] | components["schemas"]["Output_LiveInputAudioMuted"] | components["schemas"]["Output_LiveInputAudioUnmuted"] | components["schemas"]["Output_LiveInstructionsAppended"] | components["schemas"]["Output_LiveThinkingAppended"] | components["schemas"]["Output_LiveCommentaryAppended"] | components["schemas"]["Output_LiveInputAudioAppend"] | components["schemas"]["Output_LiveOutputAudioDelta"] | components["schemas"]["Output_LiveInputTranscriptDelta"] | components["schemas"]["Output_LiveOutputTranscriptDelta"] | components["schemas"]["Output_LiveDelegationCreated"] | components["schemas"]["Output_LiveResponseEvent"] | components["schemas"]["Output_LiveSessionUsageUpdated"] | components["schemas"]["Output_LiveSessionClosed"] | components["schemas"]["Output_LiveErrorEvent"] | components["schemas"]["Output_LiveInfoEvent"] | components["schemas"]["Output_LiveTransportDTMFReceived"] | components["schemas"]["Output_LiveTransportDTMFSend"] | components["schemas"]["Output_LiveTransportRinging"] | components["schemas"]["Output_LiveTransportAnswered"] | components["schemas"]["Output_LiveTransportFailed"];
         Output_LiveSessionAudioFormatPCMAParam: {
             rate: number;
-            
             type: "audio/pcma";
         };
         Output_LiveSessionAudioFormatPCMParam: {
-            
             rate: 16000 | 24000;
-            
             type: "audio/pcm";
         };
         Output_LiveSessionAudioFormatPCMUParam: {
             rate: number;
-            
             type: "audio/pcmu";
         };
         Output_LiveSessionClosed: {
@@ -456,7 +473,6 @@ export interface components {
             event_id: string;
             reason: "close_requested" | "expired" | "content" | "remote_hangup" | "connection_lost";
             session: components["schemas"]["Output_LiveSessionResourceParam"];
-            
             type: "session.closed";
             usage: components["schemas"]["Output_LiveSessionUsage"];
         };
@@ -469,7 +485,6 @@ export interface components {
             input?: components["schemas"]["Output_LiveInitialItem"][];
             instructions?: string | null;
             model: components["schemas"]["Output_ModelIdsLive"];
-            
             status: "active";
             store?: boolean;
         };
@@ -477,14 +492,12 @@ export interface components {
             client_event_id?: string;
             event_id: string;
             session: components["schemas"]["Output_LiveSessionResourceParam"];
-            
             type: "session.started";
         };
         Output_LiveSessionUpdated: {
             client_event_id?: string;
             event_id: string;
             session: components["schemas"]["Output_LiveSessionResourceParam"];
-            
             type: "session.updated";
         };
         Output_LiveSessionUsage: {
@@ -494,68 +507,56 @@ export interface components {
             client_event_id?: string;
             context_window?: components["schemas"]["Output_LiveContextWindowUsage"];
             event_id: string;
-            
             type: "session.usage.updated";
             usage: components["schemas"]["Output_LiveSessionUsage"];
         };
-        
         Output_LiveTextVerbosity: "low" | "medium" | "high";
         Output_LiveThinkingAppended: {
             client_event_id?: string;
             end_ms: number;
             event_id: string;
             start_ms: number;
-            
             type: "session.thinking.appended";
         };
-        
         Output_LiveToolChoiceEnum: "auto" | "none" | "required";
         Output_LiveTransportAnswered: {
             event_id: string;
             session_id: string;
-            
             type: "transport.answered";
         };
         Output_LiveTransportCallError: {
             code: string;
             message: string;
             param?: string;
-            
             type: "call_error";
         };
         Output_LiveTransportDTMFReceived: {
             event: string;
             event_id: string;
-            
             type: "transport.dtmf.received";
         };
         Output_LiveTransportDTMFSend: {
             client_event_id?: string;
             event: string;
             event_id: string;
-            
             type: "transport.dtmf.send";
         };
         Output_LiveTransportFailed: {
             error: components["schemas"]["Output_LiveTransportCallError"];
             event_id: string;
             session_id: string;
-            
             type: "transport.failed";
         };
         Output_LiveTransportRinging: {
             event_id: string;
             session_id: string;
-            
             type: "transport.ringing";
         };
         Output_LiveWebRTCTransport: {
             sdp: string;
-            
             type: "webrtc";
         };
         Output_LiveWebSearchToolInputParam: {
-            
             type: "web_search";
         };
         Output_ModelIdsLive: string | "gpt-live-1";
@@ -634,7 +635,6 @@ export interface components {
                 token?: string;
             }[];
             segment_id?: string;
-            
             type: "transcript.text.delta";
         };
         Output_TranscriptTextDoneEvent: {
@@ -645,25 +645,19 @@ export interface components {
                 token?: string;
             }[];
             text: string;
-            
             type: "transcript.text.done";
             usage?: components["schemas"]["Output_TranscriptTextUsageTokens"];
         };
         Output_TranscriptTextSegmentEvent: {
-            
             end: number;
             id: string;
             speaker: string;
-            
             start: number;
             text: string;
-            
             type: "transcript.text.segment";
         };
         Output_TranscriptTextUsageDuration: {
-            
             seconds: number;
-            
             type: "duration";
         };
         Output_TranscriptTextUsageTokens: {
@@ -674,15 +668,12 @@ export interface components {
             input_tokens: number;
             output_tokens: number;
             total_tokens: number;
-            
             type: "tokens";
         };
         TranscriptionEvent: components["schemas"]["Output_CreateTranscriptionResponseStreamEvent"] | components["schemas"]["GatewayErrorResponse"];
-        
         TranscriptionInclude: "logprobs";
         TranscriptionRequest: {
             chunking_strategy?: ("auto" | components["schemas"]["VadConfig"]) | null;
-            
             file: Blob;
             include?: components["schemas"]["TranscriptionInclude"][];
             keywords?: string[];
@@ -690,111 +681,18 @@ export interface components {
             known_speaker_references?: string[];
             language?: string;
             languages?: string[];
-            
             model: "openai/gpt-transcribe";
             prompt?: string;
-            
             response_format?: "json" | "text";
             stream?: boolean | null;
-            
             temperature?: number;
         };
         TranscriptionResponse: components["schemas"]["Output_CreateTranscriptionResponseJson"] | string;
         VadConfig: {
-            
             prefix_padding_ms?: number;
-            
             silence_duration_ms?: number;
-            
             threshold?: number;
-            
             type: "server_vad";
-        };
-    };
-    responses: never;
-    parameters: never;
-    requestBodies: never;
-    headers: never;
-    pathItems: never;
-}
-export type $defs = Record<string, never>;
-export type operations = Record<string, never>;
-
-}
-/* MIT License
-
-Copyright (c) 2026 Elevenlabs.
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE. */
-declare namespace ModelContract_4cfdd16047d6c08e {
-export type paths = Record<string, never>;
-export type webhooks = Record<string, never>;
-export interface components {
-    schemas: {
-        
-        AudioResponse: Blob;
-        Request_EffectsSpecInput: {
-            background_noise_id?: string | null;
-            distance?: number | null;
-            environment_id?: string | null;
-            filter_preset_id?: string | null;
-            pan?: number | null;
-            seed?: number | null;
-            send_level?: number | null;
-        } & {
-            [key: string]: unknown;
-        };
-        Request_PronunciationDictionaryVersionLocator: {
-            pronunciation_dictionary_id: string;
-            version_id?: string | null;
-        } & {
-            [key: string]: unknown;
-        };
-        Request_VoiceSettings: {
-            similarity_boost?: number | null;
-            speed?: number | null;
-            stability?: number | null;
-            style?: number | null;
-            use_speaker_boost?: boolean | null;
-        } & {
-            [key: string]: unknown;
-        };
-        SpeechRequest: {
-            apply_language_text_normalization?: boolean;
-            
-            apply_text_normalization?: "auto" | "on" | "off";
-            audio_effects?: components["schemas"]["Request_EffectsSpecInput"] | null;
-            
-            language_code?: ("af" | "ar" | "as" | "az" | "be" | "bg" | "bn" | "bs" | "ca" | "ceb" | "cs" | "cy" | "da" | "de" | "el" | "en" | "es" | "et" | "fa" | "fi" | "fil" | "fr" | "ga" | "gl" | "gu" | "ha" | "he" | "hi" | "hr" | "hu" | "hy" | "id" | "is" | "it" | "ja" | "jv" | "ka" | "kk" | "kn" | "ko" | "ky" | "lb" | "ln" | "lt" | "lv" | "mk" | "ml" | "mr" | "ms" | "ne" | "nl" | "no" | "ny" | "pa" | "pl" | "ps" | "pt" | "ro" | "ru" | "sd" | "sk" | "sl" | "so" | "sr" | "sv" | "sw" | "ta" | "te" | "th" | "tr" | "uk" | "ur" | "vi" | "zh") | null;
-            
-            model: "elevenlabs/eleven_v3";
-            output_format?: ("mp3_22050_32" | "mp3_24000_48" | "mp3_44100_32" | "mp3_44100_64" | "mp3_44100_96" | "mp3_44100_128" | "mp3_44100_192" | "pcm_8000" | "pcm_16000" | "pcm_22050" | "pcm_24000" | "pcm_32000" | "pcm_44100" | "pcm_48000" | "ulaw_8000" | "alaw_8000" | "opus_48000_32" | "opus_48000_64" | "opus_48000_96" | "opus_48000_128" | "opus_48000_192") | null;
-            pronunciation_dictionary_locators?: components["schemas"]["Request_PronunciationDictionaryVersionLocator"][] | null;
-            seed?: number | null;
-            stream_format?: "audio" | null;
-            text: string;
-            use_pvc_as_ivc?: boolean;
-            
-            voice_id: "hpp4J3VqNfWAUOO0d1Us" | "gOupLcAkjEnguROwi4oS" | "OZ0L6eISlOejga3XjDFt" | "WQP7cQUF5aAS6Axh5yaa" | "jSuBIjxMKhqIfb0wCK1F" | "6WwXjDDEMyNmFG95zycZ" | "5OSluWlAJntR1KG2pWaB" | "dvbL7qkNGZY1IqPGZAjM" | "10NkTYmU7tSz3Kkl3Lex" | "ktkP7Nsj67dw2zcplQYt" | "BFd5oBc2DDna33pSi4Gf" | "QtY3JBOUKEB5xzrRfOKc" | "7QN34D2r3hCNwbOYIeK0" | "g7LVvkPWALzPxOQbF6OE" | "l7kNoIfnJKPg7779LI2t" | "AaOhDHYJ1XLZk74lXhdE" | "8dEUmyPMdDdK91vboYih" | "fnYMz3F5gMEDGMWcH1ex" | "22N9cF8z0o7y23njdyaY" | "FrS6cKLB1wg4WYgPa9GW" | "YX3sKAzF8vRYXlehXyAf" | "Dh68koMHNSYl8A1jH9Je";
-            voice_settings?: components["schemas"]["Request_VoiceSettings"] | null;
-        } & {
-            [key: string]: unknown;
         };
     };
     responses: never;
@@ -813,7 +711,7 @@ declare module "@lovable.dev/ai-gateway" {
     "responses": "openai/chat-latest" | "openai/gpt-5" | "openai/gpt-5-mini" | "openai/gpt-5-nano" | "openai/gpt-5.2" | "openai/gpt-5.4" | "openai/gpt-5.4-mini" | "openai/gpt-5.4-nano" | "openai/gpt-5.4-pro" | "openai/gpt-5.5" | "openai/gpt-5.5-pro" | "openai/gpt-5.6-luna" | "openai/gpt-5.6-sol" | "openai/gpt-5.6-terra" | "openai/gpt-6-astra";
     "messages": never;
     "interactions": never;
-    "image-generation": "google/gemini-2.5-flash-image" | "google/gemini-3-pro-image" | "google/gemini-3.1-flash-image" | "google/gemini-3.1-flash-lite-image" | "openai/gpt-image-2";
+    "image-generation": "google/gemini-2.5-flash-image" | "google/gemini-3-pro-image" | "google/gemini-3.1-flash-image" | "google/gemini-3.1-flash-lite-image" | "google/gemini-nano-banana-3" | "openai/gpt-image-2";
     "image-edit": "openai/gpt-image-2";
     "embeddings": "google/gemini-embedding-001" | "google/gemini-embedding-2" | "openai/text-embedding-3-large" | "openai/text-embedding-3-small";
     "speech": "elevenlabs/eleven_v3" | "google/gemini-2.5-flash-lite-preview-tts" | "google/gemini-2.5-flash-tts" | "google/gemini-2.5-pro-tts" | "google/gemini-3.1-flash-tts-preview" | "openai/gpt-4o-mini-tts";
@@ -832,15 +730,13 @@ declare module "@lovable.dev/ai-gateway" {
     "openai/gpt-4o-mini-transcribe": Record<string, never>;
     "openai/gpt-4o-mini-tts": Record<string, never>;
     "openai/gpt-4o-transcribe": Record<string, never>;
-    "openai/gpt-5": { replacedBy: "openai/gpt-5.6-sol" };
-    "openai/gpt-5-mini": { replacedBy: "openai/gpt-5.6-terra" };
-    "openai/gpt-5-nano": { replacedBy: "openai/gpt-5.6-luna" };
     "openai/gpt-5.2": { replacedBy: "openai/gpt-5.6-sol" };
     "openai/gpt-5.4-nano": { replacedBy: "openai/gpt-6-luna" };
     "openai/gpt-5.4-pro": { replacedBy: "openai/gpt-5.5-pro" };
   }
   interface ModelRetirements {
     "anthropic/claude-haiku-4-5": { replacedBy: "anthropic/claude-haiku-5-5" };
+    "anthropic/claude-haiku-4-5-20251001": { replacedBy: "anthropic/claude-haiku-5-5" };
     "google/gemini-2.5-flash": { replacedBy: "google/gemini-3.8-flash" };
     "google/gemini-2.5-flash-image-preview": { replacedBy: "google/gemini-2.5-flash-image" };
     "google/gemini-2.5-flash-lite": { replacedBy: "google/gemini-3.1-flash-lite" };
@@ -851,7 +747,16 @@ declare module "@lovable.dev/ai-gateway" {
     "google/gemini-3.1-flash-lite-preview": { replacedBy: "google/gemini-3.1-flash-lite" };
     "google/gemini-3.6-flash": { replacedBy: "google/gemini-3.8-flash" };
     "google/gemini-embedding-2-preview": { replacedBy: "google/gemini-embedding-2" };
+    "openai/gpt-5": { replacedBy: "openai/gpt-6-sol" };
+    "openai/gpt-5-mini": { replacedBy: "openai/gpt-6-luna" };
+    "openai/gpt-5-nano": { replacedBy: "openai/gpt-6-luna" };
     "openai/gpt-image-1-mini": { replacedBy: "openai/gpt-image-2.5-flare" };
+  }
+  interface SpeechFieldsByModel {
+    "elevenlabs/eleven_v3": ModelContract_4cfdd16047d6c08e.components["schemas"]["SpeechRequest"];
+  }
+  interface SpeechResponseByModel {
+    "elevenlabs/eleven_v3": ModelContract_4cfdd16047d6c08e.components["schemas"]["AudioResponse"];
   }
   interface LiveFieldsByModel {
     "openai/gpt-live-1.1": ModelContract_04aaf73d38db5469.components["schemas"]["LiveRequest"];
@@ -870,11 +775,5 @@ declare module "@lovable.dev/ai-gateway" {
   }
   interface TranscriptionEventByModel {
     "openai/gpt-transcribe": ModelContract_2cd0b36f7d297877.components["schemas"]["TranscriptionEvent"];
-  }
-  interface SpeechFieldsByModel {
-    "elevenlabs/eleven_v3": ModelContract_4cfdd16047d6c08e.components["schemas"]["SpeechRequest"];
-  }
-  interface SpeechResponseByModel {
-    "elevenlabs/eleven_v3": ModelContract_4cfdd16047d6c08e.components["schemas"]["AudioResponse"];
   }
 }

@@ -24,7 +24,7 @@ import {
   refreshMemories,
   updateMemory,
 } from "@/lib/memory";
-import { useSpeechRecognition, speak, cancelSpeech, isSpeechSynthesisSupported } from "@/hooks/use-speech";
+import { useSpeechRecognition, speak, cancelSpeech } from "@/hooks/use-speech";
 import { accountName } from "@/lib/memory-rules";
 import { safeSourceUrl } from "@/lib/web-search";
 import { requestScreenStream } from "@/lib/screen-share";
@@ -32,6 +32,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useChat } from "@ai-sdk/react";
 import { extractQuiz } from "@/lib/quiz";
 import { QuizCard } from "./QuizCard";
+import { VoiceControls } from "./VoiceControls";
 import { DefaultChatTransport, type FileUIPart, type UIMessage } from "ai";
 import {
   Camera,
@@ -149,7 +150,7 @@ export function ChatWindow({ threadId }: { threadId: string }) {
         const text = message.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
         if (text && text !== lastSpokenRef.current) {
           lastSpokenRef.current = text;
-          speak(text);
+          void speak(text);
         }
       }
     },
@@ -457,6 +458,7 @@ export function ChatWindow({ threadId }: { threadId: string }) {
 
       <div className="border-t border-border bg-background/80 backdrop-blur">
         <div className="mx-auto w-full max-w-3xl px-4 py-4">
+          <VoiceControls automatic={voiceMode} onAutomatic={setVoiceMode} busy={isLoading} />
           {screenLive && (
             <div className="mb-2 flex items-center gap-3 rounded-2xl border border-primary/40 bg-primary/10 p-2">
               <video ref={previewRef} autoPlay muted playsInline className="h-12 w-20 shrink-0 rounded-md bg-muted object-cover" />
@@ -561,19 +563,20 @@ export function ChatWindow({ threadId }: { threadId: string }) {
 }
 
 function MicInline({ onText }: { onText: (t: string) => void }) {
-  const { listening, interim, start, stop, supported } = useSpeechRecognition({ onFinal: onText });
-  if (!supported) return null;
+  const { listening, processing, start, stop, supported } = useSpeechRecognition({ onFinal: onText });
+
   return (
     <Button
       type="button"
       size="icon"
       variant="ghost"
       className={`size-9 shrink-0 rounded-full ${listening ? "text-destructive animate-pulse" : ""}`}
-      onClick={() => (listening ? stop() : start())}
-      aria-label={listening ? `Listening… ${interim}` : "Voice input"}
-      title={listening ? "Listening… tap to stop" : "Tap to speak"}
+      disabled={!supported || processing}
+      onClick={() => (listening ? stop() : void start())}
+      aria-label={processing ? "Transcribing audio" : listening ? "Stop recording" : "Voice input"}
+      title={!supported ? "Microphone recording is not supported in this browser" : processing ? "Transcribing audio…" : listening ? "Recording… tap to transcribe" : "Record voice message"}
     >
-      {listening ? <MicOff className="size-5" /> : <Mic className="size-5" />}
+      {processing ? <RefreshCw className="size-4 animate-spin" /> : listening ? <MicOff className="size-5" /> : <Mic className="size-5" />}
     </Button>
   );
 }
@@ -669,7 +672,7 @@ function AssistantActions({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-44">
-          <DropdownMenuItem onClick={() => speak(text)}>
+          <DropdownMenuItem onClick={() => { const selection = window.getSelection()?.toString().trim(); void speak(selection || text); }}>
             <Volume2 className="mr-2 size-4" /> Read aloud
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => { cancelSpeech(); }}>
