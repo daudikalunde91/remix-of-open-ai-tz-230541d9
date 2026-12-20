@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ account: vi.fn(), connect: vi.fn(), close: vi.fn() }));
 vi.mock("./voice-auth.server", () => ({ voiceContext: mocks.account }));
-vi.mock("@lovable.dev/ai-gateway", () => ({ connectLive: mocks.connect, streamResponse: vi.fn() }));
+vi.mock("@lovable.dev/ai-gateway", async (importOriginal) => ({ ...await importOriginal<typeof import("@lovable.dev/ai-gateway")>(), connectLive: mocks.connect, streamResponse: vi.fn() }));
 import { bindLiveConnection, getLiveConfig, validateLiveUpgrade, type LiveSocket } from "./live-relay.server";
 function browserSocket() {
   let receive: (data: unknown) => void = () => {};

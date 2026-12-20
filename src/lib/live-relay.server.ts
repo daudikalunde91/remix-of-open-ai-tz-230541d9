@@ -3,6 +3,7 @@ import { resolveVoice } from "./voice";
 
 import {
   connectLive,
+  GatewayError,
   streamResponse,
   type LiveCommand,
   type LiveEvent,
@@ -54,6 +55,14 @@ export function getLiveConfig(): LiveConfig {
     throw new Error("Missing Live relay configuration");
   }
   return config;
+}
+
+export function liveStartupError(error: unknown): string {
+  if (error instanceof GatewayError) {
+    if (error.httpStatus === 402 || error.code === "payment_required") return "AI credits are insufficient to start this call. Add AI credits before trying again.";
+    return "The AI voice service could not start this call. Please try again later.";
+  }
+  return error instanceof Error && error.message === "Sign in to use voice." ? error.message : "Voice startup failed. Please try again.";
 }
 
 export function validateLiveUpgrade(request: Request, options: { allowMissingOrigin?: boolean } = {}): Response | null {
@@ -496,7 +505,7 @@ export function bindLiveConnection(
             if (!closing)
               emit({
                 type: "app.error",
-                error: { message: error instanceof Error ? error.message : "Voice startup failed" },
+                error: { message: liveStartupError(error) },
               });
             stop();
           }),

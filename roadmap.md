@@ -3,9 +3,9 @@
 - [x] Retrieve live information through authenticated AI requests and show verified source links.
 - [x] Verify a signed-in search end-to-end and preserve source links in conversation history.
 
-# Remaining planned stages (not started)
+# Remaining planned stages
 - [ ] Stage 1: PWA installation, profile settings, account deletion and final legal review.
-- [ ] Stage 3: Continuous two-way voice conversations.
+- [ ] Stage 3: Live voice implemented; audible two-way verification blocked by insufficient AI credits.
 - [ ] Stage 4: Conversation search, pinned chats and shared links.
 - [ ] Stage 5: Language teacher, business advisor and study assistant modes.
 
@@ -30,7 +30,8 @@
 - [ ] Live phone-screen sharing: blocked on a native Android/iOS app with OS screen-capture integration; unavailable through current mobile-browser capture APIs.
 
 # Voice integration
-- [ ] Replace browser narration with four selectable AI voices.
-- [ ] Replace browser speech recognition with device microphone recording and AI transcription.
-- [ ] Add authenticated real-time two-way voice calls with interruption, mute and End call.
-- [ ] Verify audio requests, call startup/cleanup and mobile controls; disclose any unverified live media.
+- [x] Replace browser narration with four selectable AI voices; signed-in narration returned real audio and played in chat.
+- [x] Replace browser speech recognition with device microphone recording and AI transcription; recorded Kiswahili read back into the chat input.
+- [x] Add authenticated real-time two-way voice calls with interruption, mute and End call; preserve final-event draining.
+- [x] Verify account rejection, Stop during authentication, preview upgrade and mobile controls; all tests pass.
+- [ ] Verify audible Live exchanges, delegation, interruptions and hosted calls: blocked by insufficient AI credits (payment rejection before session creation); not yet published.

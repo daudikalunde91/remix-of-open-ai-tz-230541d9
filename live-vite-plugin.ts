@@ -2,6 +2,7 @@ import type { IncomingMessage } from "node:http";
 import type { Duplex } from "node:stream";
 import type { TLSSocket } from "node:tls";
 import type { Plugin } from "vite";
+import { transformWithEsbuild } from "vite";
 
 import { WebSocket, WebSocketServer } from "ws";
 
@@ -62,6 +63,11 @@ export function liveVoiceDev(): Plugin {
   return {
     name: "live-voice-dev",
     apply: "serve",
+    enforce: "pre",
+    async transform(code, id, options) {
+      if (!options?.ssr || !/\/src\/lib\/(live-relay\.server|voice-auth\.server|voice|memory-rules)\.ts(?:\?|$)/.test(id)) return;
+      return transformWithEsbuild(code, id, { loader: "ts", target: "es2022" });
+    },
     configureServer(server) {
       const httpServer = server.httpServer;
       if (!httpServer) throw new Error("Live voice preview requires Vite's HTTP server");
@@ -89,7 +95,8 @@ export function liveVoiceDev(): Plugin {
                 },
               });
             });
-          } catch {
+          } catch (error) {
+            console.error("[live:preview-upgrade]", error instanceof Error ? error.message : "Preview upgrade failed");
             rejectUpgrade(socket, 503);
           } finally {
             clearTimeout(timer);

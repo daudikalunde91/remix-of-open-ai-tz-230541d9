@@ -74,7 +74,7 @@ export function VoiceControls({ automatic, onAutomatic, busy }: { automatic: boo
       {playback.error && <p role="alert" className="w-full text-xs text-destructive">{playback.error}</p>}
     </div>
     <Dialog open={open} onOpenChange={(value) => { if (!value) call.stop(); setOpen(value); }}>
-      <DialogContent className="flex max-h-[90dvh] w-[calc(100%-2rem)] max-w-md flex-col overflow-y-auto rounded-lg">
+      <DialogContent className="z-[51] flex max-h-[90dvh] w-[calc(100%_-_2rem)] max-w-md flex-col overflow-y-auto rounded-lg">
         <DialogTitle className="flex items-center gap-2"><AudioLines className="size-5 text-primary" /> Rafiki Live</DialogTitle>
         <DialogDescription>{resolveVoice(voice).name} · AI voice</DialogDescription>
         <div className="flex min-h-20 items-center justify-center gap-2 text-primary" aria-hidden="true">{["h-5", "h-9", "h-14", "h-8", "h-12", "h-6", "h-10"].map((height, index) => <span key={index} className={`w-2 rounded-full bg-primary/70 ${height} ${call.status === "connected" ? "motion-safe:animate-pulse" : ""}`} />)}</div>

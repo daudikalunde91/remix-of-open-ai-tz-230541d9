@@ -5,7 +5,7 @@ export const Route = createFileRoute("/api/transcribe")({ server: { handlers: {
     try { await voiceAccount(bearerToken(request)); } catch { return new Response("Sign in to use voice.", { status: 401 }); }
     const form = await request.formData().catch(() => null);
     const file = form?.get("file");
-    if (!(file instanceof File) || !file.size || file.size > 20 * 1024 * 1024 || !/^(audio\/(webm|mp4|mpeg|wav|ogg)|video\/webm)/.test(file.type)) return new Response("Upload a supported audio recording under 20 MB.", { status: 400 });
+    if (!(file instanceof File) || file.size < 1024 || file.size > 20 * 1024 * 1024 || !/^(audio\/(webm|mp4|mpeg|wav|ogg)|video\/webm)/.test(file.type)) return new Response("Record for longer and upload a supported audio recording under 20 MB.", { status: 400 });
     try {
       const { transcribeAudio } = await import("@lovable.dev/ai-gateway");
       const result = await transcribeAudio({ model: "openai/gpt-transcribe", file });

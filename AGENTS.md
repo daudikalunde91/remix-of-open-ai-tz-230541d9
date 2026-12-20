@@ -8,3 +8,4 @@
 
 - Voice narration and dictation use authenticated audio routes with the Gateway SDK; keep audio ephemeral and replay generated narration locally to avoid duplicate charges.
 - Live voice uses the shared persistent relay in the Worker entry and Vite adapter; preserve readiness, heartbeats, authenticated account context, delegation revisions and final-event draining.
+- The Live Vite adapter pre-transforms only its server dependency modules so preview SSR loading works on plugin hosts without native TypeScript transformation.
