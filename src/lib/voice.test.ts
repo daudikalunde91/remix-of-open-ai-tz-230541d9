@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { AI_VOICES, resolveVoice, speechText } from "./voice";
 describe("AI voices", () => {
   it("offers the four requested distinct voices for narration and Live", () => {
-    expect(AI_VOICES.map((voice) => voice.name)).toEqual(["Neema", "Amani", "Baraka", "Juma"]);
+    expect(AI_VOICES.map((voice) => voice.name)).toEqual(["Asma", "Sylvia", "Astra", "Comic"]);
     expect(new Set(AI_VOICES.map((voice) => voice.narration)).size).toBe(4);
     expect(new Set(AI_VOICES.map((voice) => voice.live)).size).toBe(4);
   });
