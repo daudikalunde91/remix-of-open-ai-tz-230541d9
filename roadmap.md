@@ -1,4 +1,6 @@
 # Stage 2: Live web search (current priority)
+- [x] Add real web image references with source links and desktop/mobile verification; real photos loaded and persisted after reload.
+- [ ] Live text answers alongside reference photos: blocked by AI credits (HTTP 402); reference photos remain visible.
 - [x] Add an optional web-search control without changing normal chat or image generation.
 - [x] Retrieve live information through authenticated AI requests and show verified source links.
 - [x] Verify a signed-in search end-to-end and preserve source links in conversation history.

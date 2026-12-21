@@ -27,6 +27,8 @@ import {
 import { useSpeechRecognition, speak, cancelSpeech } from "@/hooks/use-speech";
 import { accountName } from "@/lib/memory-rules";
 import { safeSourceUrl } from "@/lib/web-search";
+import { needsImageReferences } from "@/lib/image-references";
+import { ImageReferences } from "./ImageReferences";
 import { requestScreenStream } from "@/lib/screen-share";
 import { supabase } from "@/integrations/supabase/client";
 import { useChat } from "@ai-sdk/react";
@@ -236,7 +238,7 @@ export function ChatWindow({ threadId }: { threadId: string }) {
     // Auto-detect image requests in any language (e.g. "tengeneza picha ya...", "draw a logo of...")
     if (text && pendingFiles.length === 0 && !screenRef.current) {
       const imgMatch = text.match(IMAGE_INTENT_RE);
-      if (imgMatch) {
+      if (imgMatch && !needsImageReferences(text)) {
         setInput("");
         const prompt = (text.replace(IMAGE_INTENT_RE, "").trim() || text).replace(/^(ya|of|for|a|an|the)\s+/i, "").trim() || text;
         void generateImage(prompt);
@@ -402,6 +404,9 @@ export function ChatWindow({ threadId }: { threadId: string }) {
                         <Logo size={28} className="mt-0.5 shrink-0" />
                         <div className="flex min-w-0 flex-1 flex-col">
                           <MessageContent className="rafiki-markdown prose prose-sm prose-neutral dark:prose-invert max-w-none">
+                            {m.parts.filter((p) => p.type === "data-image-references").map((p, index) => (
+                              <ImageReferences key={`references-${index}`} data={"data" in p ? p.data : null} />
+                            ))}
                             {files.length > 0 && <AttachmentList files={files} />}
                             {(() => {
                               const qz = extractQuiz(text);
