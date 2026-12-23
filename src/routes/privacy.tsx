@@ -26,7 +26,8 @@ const sections: LegalSection[] = [
   </ul> },
   { id: "purposes", title: "How information is used", content: <p>Information is used to sign you in, maintain your profile, respond to messages, analyze attachments, generate images, personalize replies with saved memories, and maintain service reliability and security. Do not submit passwords, payment-card details or sensitive information that is unnecessary for your conversation.</p> },
   { id: "ai-providers", title: "AI and service providers", content: <>
-    <p>Messages, relevant conversation context, saved memories and supported attachments are sent through Lovable AI Gateway to the AI provider needed to respond. Image-generation prompts are also sent for AI processing. The current integration uses Google Gemini models; model selection may change.</p>
+    <p>Text conversations and supported attachments are sent to Google Gemini through a secure connector using the owner's Google API account. Saved account memories and profile information are not added to Gemini chat requests. Information you type or attach yourself, including personal details in earlier messages in the same conversation, is still sent as conversation context. Google's free tier may use inputs and outputs to improve its products. Avoid sending sensitive information.</p>
+    <p>Optional live web research, image generation and voice features continue to use Lovable AI Gateway. Web reference images use Parallel. These services have separate usage limits; changing the text-chat provider does not make these features free.</p>
     <p>Lovable Cloud provides account and database services. These providers process information under their own service terms. Their retention, training practices and processing locations are not guaranteed by this application; the owner must verify and complete these disclosures before public store submission.</p>
   </> },
   { id: "storage", title: "Storage and retention", content: <>

@@ -1,6 +1,9 @@
 # Stage 2: Live web search (current priority)
+- [x] Connect Gemini free-tier text chat without injecting saved memories or account profile; verify connector credentials and privacy tests.
+- [x] Verify a real signed-in Gemini chat reply in Rafiki; all 34 tests pass, including privacy checks.
+- [ ] Publish the Gemini provider change: waiting on the owner's Publish → Update action.
 - [x] Add real web image references with source links and desktop/mobile verification; real photos loaded and persisted after reload.
-- [ ] Live text answers alongside reference photos: blocked by AI credits (HTTP 402); reference photos remain visible.
+- [ ] Live web research alongside reference photos: still uses Lovable AI credits; Gemini text replies can continue when research fails.
 - [x] Add an optional web-search control without changing normal chat or image generation.
 - [x] Retrieve live information through authenticated AI requests and show verified source links.
 - [x] Verify a signed-in search end-to-end and preserve source links in conversation history.
